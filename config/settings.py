@@ -1,6 +1,7 @@
 """Values of the Postman environment "GitHub Issues - SQE3", now read from .env."""
 import os
 from urllib.parse import quote
+
 from dotenv import load_dotenv
 
 load_dotenv()

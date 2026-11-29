@@ -1,0 +1,112 @@
+[
+  {
+    "id": "POST_001",
+    "title": "Create a Gist with valid data",
+    "description": "Test Gist description",
+    "payload": {
+      "description": "Test Gist description",
+      "public": false,
+      "files": {
+        "test.txt": {
+          "content": "This is a test file"
+        }
+      }
+    },
+    "expected_status": 201,
+    "markers": ["positive", "smoke"]
+  },
+  {
+    "id": "POST_005",
+    "title": "Create a Gist with an empty filename",
+    "payload": {
+      "description": "Empty filename test",
+      "public": false,
+      "files": {
+        "": {
+          "content": "Test content"
+        }
+      }
+    },
+    "expected_status": 201,
+    "markers": ["positive", "boundary"]
+  },
+  {
+    "id": "POST_006",
+    "title": "Create a Gist without description",
+    "payload": {
+      "public": false,
+      "files": {
+        "description-omitted.txt": {
+          "content": "Gist without description"
+        }
+      }
+    },
+    "expected_status": 201,
+    "markers": ["positive", "boundary"]
+  },
+  {
+    "id": "POST_007",
+    "title": "Create a private Gist when public is omitted",
+    "payload": {
+      "description": "Private by default",
+      "files": {
+        "private.txt": {
+          "content": "Private Gist content"
+        }
+      }
+    },
+    "expected_status": 201,
+    "expected_public": false,
+    "markers": ["positive"]
+  },
+  {
+    "id": "POST_008",
+    "title": "Create a Gist with multiple files",
+    "payload": {
+      "description": "Multiple files test",
+      "public": false,
+      "files": {
+        "first.txt": {
+          "content": "First file"
+        },
+        "second.txt": {
+          "content": "Second file"
+        }
+      }
+    },
+    "expected_status": 201,
+    "expected_file_count": 2,
+    "markers": ["positive"]
+  },
+  {
+    "id": "POST_009",
+    "title": "Create a public Gist",
+    "payload": {
+      "description": "Public Gist test",
+      "public": true,
+      "files": {
+        "public.txt": {
+          "content": "Public Gist content"
+        }
+      }
+    },
+    "expected_status": 201,
+    "expected_public": true,
+    "markers": ["positive"]
+  },
+  {
+    "id": "POST_010",
+    "title": "Create a Gist with Unicode content",
+    "payload": {
+      "description": "Unicode test",
+      "public": false,
+      "files": {
+        "unicode.txt": {
+          "content": "This is a test with regular text."
+        }
+      }
+    },
+    "expected_status": 201,
+    "markers": ["positive", "boundary"]
+  }
+]

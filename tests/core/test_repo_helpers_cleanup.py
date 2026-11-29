@@ -12,13 +12,12 @@ The goal is to verify the logging and the control‑flow of the helper:
    are recorded.
 """
 
-import pytest
-from types import SimpleNamespace
 from pathlib import Path
+from types import SimpleNamespace
 
-from core.repo_helpers import delete_leftovers, is_test_repo
-from core.logger import configure_logging, shutdown_logging
 from config import settings
+from core.logger import configure_logging, shutdown_logging
+from core.repo_helpers import delete_leftovers, is_test_repo
 
 # ---------------------------------------------------------------------------
 # Helper classes

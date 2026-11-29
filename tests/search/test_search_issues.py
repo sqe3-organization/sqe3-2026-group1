@@ -10,7 +10,7 @@ to have stable, predictable results without touching our own test data.
 import pytest
 
 from config.settings import Endpoints
-from core.assertions import assert_common, assert_error, assert_schema
+from core.assertions import assert_common, assert_schema
 from core.schemas import SEARCH_ISSUES_SCHEMA
 
 

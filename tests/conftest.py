@@ -11,9 +11,9 @@ import pytest
 from config import settings
 from core.api_client import GitHubClient
 from core.classification import decide_markers_to_add
+from core.issue_helpers import cleanup_issues, close_issue, create_issue, lock_issue
 from core.logger import get_current_log_file, get_file_only_logger
 from core.request_manager import RequestManager
-from core.issue_helpers import cleanup_issues, close_issue, create_issue, lock_issue
 from core.run_logging import LOG_LEVEL_BY_OUTCOME, build_result_message, summarize_test_result
 
 logger = get_file_only_logger(__name__)

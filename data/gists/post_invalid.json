@@ -1,0 +1,22 @@
+[
+  {
+    "id": "TC_GIST_POST_003",
+    "title": "Verify that creating a Gist without files returns an error",
+    "payload": {
+      "description": "Gist without files",
+      "public": false
+    },
+    "expected_status": 422
+  },
+  {
+    "id": "TC_GIST_POST_004",
+    "title": "Verify that creating a Gist without file content returns an error",
+    "payload": {
+      "description": "Gist without content",
+      "files": {
+        "test.txt": {}
+      }
+    },
+    "expected_status": 422
+  }
+]

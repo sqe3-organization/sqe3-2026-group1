@@ -1,0 +1,26 @@
+[
+  {
+    "id": "TC_GIST_GET_001",
+    "title": "Verify that the authenticated user can list Gists",
+    "params": {},
+    "expected_status": 200
+  },
+  {
+    "id": "TC_GIST_GET_002",
+    "title": "Verify that the number of returned Gists can be limited",
+    "params": {
+      "per_page": 1
+    },
+    "expected_status": 200,
+    "expected_max_items": 1
+  },
+  {
+    "id": "TC_GIST_GET_003",
+    "title": "Verify that the maximum page size is accepted",
+    "params": {
+      "per_page": 100
+    },
+    "expected_status": 200,
+    "expected_max_items": 100
+  }
+]

@@ -50,7 +50,16 @@ def cleanup_repos(client, names):
 def delete_leftovers(client):
     """Deletes the test repositories of OWNER left by an interrupted run (session cleanup).
     It only looks at repositories owned by OWNER and whose name starts with the test prefix."""
-    response = client.get(Endpoints.USER_REPOS, params={"affiliation": "owner", "sort": "created", "direction": "desc", "per_page": 100})
+    response = client.get(
+        Endpoints.USER_REPOS,
+        params={
+            "affiliation":
+            "owner",
+            "sort":
+            "created",
+            "direction":
+            "desc",
+            "per_page": 100})
     if response.status_code != 200:
         logger.warning("Could not list the repositories to look for leftovers | status=%s", response.status_code)
         return
