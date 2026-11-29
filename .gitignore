@@ -1,7 +1,8 @@
-.venv/
-__pycache__/
-.pytest_cache/
-.env
-reports/
-logs/
-.venv_old/
+# Coverage
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Ruff
+.ruff_cache/

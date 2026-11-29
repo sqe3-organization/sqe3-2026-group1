@@ -7,12 +7,15 @@ import time
 
 import pytest
 
+from config import settings
 from core import gist_helpers
 
-PAUSE_BETWEEN_TESTS_SECONDS = 0.5
 
 def _test_case_id(request):
-    return request.node.name.split("_verify")[0].removeprefix("test_")
+    """Extracts the test case ID, including parametrized test names."""
+    test_name = request.node.name.split("[")[0]
+    return test_name.split("_verify")[0].removeprefix("test_")
+
 
 @pytest.fixture(scope="session", autouse=True)
 def remove_leftover_test_gists_before_and_after_session(github):
@@ -22,9 +25,12 @@ def remove_leftover_test_gists_before_and_after_session(github):
 
 
 @pytest.fixture(autouse=True)
-def pause_between_tests():
+def pause_between_tests(request):
+    """Waits only after tests that make authenticated API requests."""
     yield
-    time.sleep(PAUSE_BETWEEN_TESTS_SECONDS)
+    if settings.TOKEN and request.node.get_closest_marker("requires_token"):
+        time.sleep(settings.GIST_PAUSE_SECONDS)
+
 
 @pytest.fixture
 def gist_ids_to_clean_up(github):
@@ -32,11 +38,13 @@ def gist_ids_to_clean_up(github):
     yield ids
     gist_helpers.cleanup_gists(github, ids)
 
+
 @pytest.fixture
 def existing_gist(github, gist_ids_to_clean_up, request):
     gist = gist_helpers.create_gist(github, _test_case_id(request))
     gist_ids_to_clean_up.append(gist["id"])
     return gist
+
 
 @pytest.fixture
 def existing_public_gist(github, gist_ids_to_clean_up, request):
@@ -44,7 +52,7 @@ def existing_public_gist(github, gist_ids_to_clean_up, request):
         github,
         _test_case_id(request),
         files=gist_helpers.build_files("public.txt"),
-        public=True
+        public=True,
     )
     gist_ids_to_clean_up.append(gist["id"])
     return gist
@@ -57,3 +65,13 @@ def deleted_gist(github, existing_gist):
         f"Precondition failed: could not delete the Gist ({response.status_code})"
     )
     return existing_gist
+
+
+@pytest.fixture
+def post_gist(github):
+    """Provides the function used to create a Gist through the shared helper."""
+
+    def _post_gist(payload):
+        return gist_helpers.post_gist(github, payload)
+
+    return _post_gist

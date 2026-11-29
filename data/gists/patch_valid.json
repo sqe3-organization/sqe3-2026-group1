@@ -2,74 +2,100 @@
   {
     "id": "TC_GIST_PATCH_001",
     "title": "Verify that the Gist description can be updated",
-    "payload": {
-      "description": "Updated Gist description"
-    },
-    "expected_status": 200
+    "steps": [
+      {
+        "description": "{{gist_description}}"
+      }
+    ],
+    "markers": []
   },
   {
     "id": "TC_GIST_PATCH_002",
     "title": "Verify that the file content can be updated",
-    "payload": {
-      "files": {
-        "test.txt": {
-          "content": "Updated file content"
+    "steps": [
+      {
+        "files": {
+          "hello.py": {
+            "content": "{{file_content}}"
+          }
         }
       }
-    },
-    "expected_status": 200
+    ]
   },
   {
     "id": "TC_GIST_PATCH_003",
     "title": "Verify that a file can be renamed",
-    "payload": {
-      "files": {
-        "test.txt": {
-          "filename": "renamed.txt"
+    "steps": [
+      {
+        "files": {
+          "hello.py": {
+            "filename": "renamed.py"
+          }
         }
       }
-    },
-    "expected_status": 200
+    ]
   },
   {
     "id": "TC_GIST_PATCH_004",
     "title": "Verify that a file can be deleted",
-    "payload": {
-      "files": {
-        "test.txt": null
+    "steps": [
+      {
+        "files": {
+          "hello.py": null
+        }
       }
-    },
-    "expected_status": 200
+    ]
+  },
+  {
+    "id": "TC_GIST_PATCH_005",
+    "title": "Verify that a renamed file can be deleted",
+    "steps": [
+      {
+        "files": {
+          "hello.py": {
+            "filename": "renamed.py"
+          }
+        }
+      },
+      {
+        "files": {
+          "renamed.py": null
+        }
+      }
+    ]
   },
   {
     "id": "TC_GIST_PATCH_006",
     "title": "Verify that an empty update request is accepted",
-    "payload": {},
-    "expected_status": 200
+    "steps": [
+      {}
+    ]
   },
   {
     "id": "TC_GIST_PATCH_008",
     "title": "Verify that a new file can be added",
-    "payload": {
-      "files": {
-        "new_file.txt": {
-          "content": "New file content"
+    "steps": [
+      {
+        "files": {
+          "new_file.txt": {
+            "content": "{{file_content}}"
+          }
         }
       }
-    },
-    "expected_status": 200
+    ]
   },
   {
     "id": "TC_GIST_PATCH_009",
-    "title": "Verify that description and file content can be updated together",
-    "payload": {
-      "description": "Updated description and file",
-      "files": {
-        "test.txt": {
-          "content": "Updated content"
+    "title": "Verify that the description and file content can be updated together",
+    "steps": [
+      {
+        "description": "{{gist_description}}",
+        "files": {
+          "hello.py": {
+            "content": "{{file_content}}"
+          }
         }
       }
-    },
-    "expected_status": 200
+    ]
   }
 ]

@@ -11,6 +11,7 @@ so any subset can be run with `pytest -m`:
 The priority rules are in `decide_priority` and are documented in docs/test-organization.md.
 A test can override the rule by carrying its own p1, p2 or p3 marker.
 """
+
 from pathlib import Path
 
 AREA_NAMES = ("gists", "issues", "labels", "milestones", "repositories", "search")
@@ -19,6 +20,7 @@ HAPPY_PATH_MARKER = "happy_path"
 NON_HAPPY_PATH_TYPE_MARKERS = ("negative", "boundary", "e2e")
 SMOKE_MARKER = "smoke"
 REGRESSION_MARKER = "regression"
+REQUIRES_TOKEN_MARKER = "requires_token"
 
 HIGH_PRIORITY_MARKER = "p1"
 MEDIUM_PRIORITY_MARKER = "p2"
@@ -39,6 +41,18 @@ def find_area(test_file_path):
 
 def is_authentication_test(test_file_path):
     return AUTHENTICATION_FILE_NAME_FRAGMENT in Path(test_file_path).stem
+
+
+def requires_token(written_marker_names, test_file_path):
+    """Returns True for API tests that require authentication.
+
+    Tests marked with no_token and tests outside application area folders
+    do not require a token.
+    """
+    return (
+        find_area(test_file_path) is not None
+        and "no_token" not in written_marker_names
+    )
 
 
 def decide_type_markers(written_marker_names):
@@ -71,8 +85,14 @@ def decide_markers_to_add(written_marker_names, test_file_path):
     area_name = find_area(test_file_path)
     if area_name is None:
         return []
+
     markers_to_add = [area_name, REGRESSION_MARKER]
     markers_to_add += decide_type_markers(written_marker_names)
+
     if not any(name in PRIORITY_MARKERS for name in written_marker_names):
         markers_to_add.append(decide_priority(written_marker_names, test_file_path))
+
+    if requires_token(written_marker_names, test_file_path):
+        markers_to_add.append(REQUIRES_TOKEN_MARKER)
+
     return markers_to_add

@@ -31,13 +31,13 @@ def classify_collected_tests(items):
 
 
 def pytest_collection_modifyitems(config, items):
-    """pytest hook: classify every test and skip the ones that need a token when GITHUB_TOKEN is empty."""
+    """pytest hook: skip tests marked as requiring a token when GITHUB_TOKEN is empty."""
     classify_collected_tests(items)
     if settings.TOKEN:
         return
     skip = pytest.mark.skip(reason="GITHUB_TOKEN is empty in .env")
     for item in items:
-        if "no_token" not in item.keywords and "poc" not in str(item.fspath):
+        if "requires_token" in item.keywords and "poc" not in str(item.fspath):
             item.add_marker(skip)
 
 

@@ -1,22 +1,27 @@
 [
   {
     "id": "TC_GIST_POST_003",
-    "title": "Verify that creating a Gist without files returns an error",
+    "title": "Verify that a Gist cannot be created without files",
     "payload": {
       "description": "Gist without files",
       "public": false
     },
-    "expected_status": 422
+    "expected_status": 422,
+    "expected_error": "files",
+    "markers": ["negative"]
   },
   {
     "id": "TC_GIST_POST_004",
-    "title": "Verify that creating a Gist without file content returns an error",
+    "title": "Verify that a Gist cannot be created without file content",
     "payload": {
       "description": "Gist without content",
+      "public": false,
       "files": {
-        "test.txt": {}
+        "hello.txt": {}
       }
     },
-    "expected_status": 422
+    "expected_status": 422,
+    "expected_error": "content",
+    "markers": ["negative"]
   }
 ]
