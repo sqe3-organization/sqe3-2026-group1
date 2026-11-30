@@ -7,7 +7,9 @@ so that a cleanup that fails is also visible.
 The line written to the log has this shape, and the log report (core/log_report.py) reads it:
 
     RESULT PASSED | 312 ms | tests/issues/test_post.py::test_create
+    RESULT PASSED | 312 ms | tests/issues/test_post.py::test_create | markers=happy_path,p1,regression,smoke
     RESULT FAILED | 540 ms | tests/issues/test_patch.py::test_state | reason=assert 200 == 422
+    RESULT FAILED | 540 ms | tests/issues/test_patch.py::test_state | markers=negative,p2,regression | reason=assert 200 == 422
 """
 import logging
 from dataclasses import dataclass
@@ -27,8 +29,19 @@ LOG_LEVEL_BY_OUTCOME = {
 RESULT_LINE_PREFIX = "RESULT"
 RESULT_FIELD_SEPARATOR = " | "
 REASON_FIELD_PREFIX = "reason="
+MARKERS_FIELD_PREFIX = "markers="
 MAX_REASON_CHARACTERS = 200
 MILLISECONDS_PER_SECOND = 1000
+
+# Markers written by classification.py that are worth recording in the RESULT line.
+# Internal pytest markers (python, parametrize, usefixtures, …) are excluded.
+CLASSIFICATION_MARKERS = frozenset({
+    "happy_path", "negative", "boundary", "e2e",
+    "p1", "p2", "p3",
+    "smoke", "regression",
+    "gists", "issues", "labels", "milestones", "repositories", "search",
+    "no_token",
+})
 
 
 @dataclass(frozen=True)
@@ -88,9 +101,16 @@ def summarize_test_result(phase_reports):
     )
 
 
-def build_result_message(test_id, result):
-    """The message of the RESULT line of a test."""
+def build_result_message(test_id, result, markers=()):
+    """The message of the RESULT line of a test.
+
+    markers: iterable of marker names to include (only classification markers are written).
+    Old log lines without a markers field are still parseable by log_report.py.
+    """
     fields = [RESULT_LINE_PREFIX + " " + result.outcome, f"{result.duration_ms} ms", test_id]
+    classification_markers = sorted(m for m in markers if m in CLASSIFICATION_MARKERS)
+    if classification_markers:
+        fields.append(MARKERS_FIELD_PREFIX + ",".join(classification_markers))
     if result.reason:
         fields.append(REASON_FIELD_PREFIX + result.reason)
     return RESULT_FIELD_SEPARATOR.join(fields)

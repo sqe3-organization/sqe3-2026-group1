@@ -38,10 +38,15 @@ REQUEST_LINE_PATTERN = re.compile(
 RUN_FINISHED_PREFIX = "Test run finished | exit_status="
 
 UNKNOWN_MODULE = "other"
+UNCLASSIFIED = "unclassified"
 NUMBER_OF_SLOWEST_REQUESTS = 5
 MAX_ERRORS_LISTED = 10
 OUTCOMES_IN_REPORT_ORDER = (run_logging.PASSED, run_logging.FAILED, run_logging.ERROR, run_logging.SKIPPED)
 OUTCOMES_THAT_NEED_ATTENTION = (run_logging.FAILED, run_logging.ERROR)
+
+TYPE_MARKERS = ("happy_path", "negative", "boundary", "e2e")
+PRIORITY_MARKERS = ("p1", "p2", "p3")
+STAGE_MARKERS = ("smoke", "regression")
 
 
 @dataclass(frozen=True)
@@ -61,12 +66,20 @@ class LoggedTestResult:
     duration_ms: int
     test_id: str
     reason: str
+    markers: frozenset = field(default_factory=frozenset)
 
     @property
     def module(self):
         """tests/issues/test_post.py::test_create -> issues"""
         path_parts = self.test_id.split("::")[0].split("/")
         return path_parts[1] if len(path_parts) > 2 else UNKNOWN_MODULE
+
+    def first_marker_of(self, candidates):
+        """Returns the first candidate marker found in this result's markers, or UNCLASSIFIED."""
+        for candidate in candidates:
+            if candidate in self.markers:
+                return candidate
+        return UNCLASSIFIED
 
 
 @dataclass(frozen=True)
@@ -116,13 +129,43 @@ def read_log_entries(log_file_path):
 
 
 def parse_test_result(message):
-    """Returns the LoggedTestResult of a RESULT line, or None when the message is another kind of line."""
+    """Returns the LoggedTestResult of a RESULT line, or None when the message is another kind of line.
+
+    Handles both old lines (no markers field) and new lines (with markers= field).
+    Old lines are returned with an empty markers frozenset (counted as 'unclassified').
+
+    Line structure (fields separated by ' | ', reason may itself contain ' | '):
+        RESULT <outcome> | <duration> ms | <test_id>
+        RESULT <outcome> | <duration> ms | <test_id> | markers=<csv>
+        RESULT <outcome> | <duration> ms | <test_id> | reason=<text>
+        RESULT <outcome> | <duration> ms | <test_id> | markers=<csv> | reason=<text>
+    """
     if not message.startswith(run_logging.RESULT_LINE_PREFIX + " "):
         return None
-    result_field, duration_field, test_id, *reason_field = message.split(run_logging.RESULT_FIELD_SEPARATOR, 3)
-    outcome = result_field.removeprefix(run_logging.RESULT_LINE_PREFIX + " ")
-    reason = reason_field[0].removeprefix(run_logging.REASON_FIELD_PREFIX) if reason_field else ""
-    return LoggedTestResult(outcome, int(duration_field.removesuffix(" ms")), test_id, reason)
+
+    sep = run_logging.RESULT_FIELD_SEPARATOR
+    # Split only the first 3 separators: gives [outcome_field, duration_field, test_id, rest]
+    parts = message.split(sep, 3)
+    outcome = parts[0].removeprefix(run_logging.RESULT_LINE_PREFIX + " ")
+    duration_ms = int(parts[1].removesuffix(" ms"))
+    test_id = parts[2]
+
+    markers = frozenset()
+    reason = ""
+    if len(parts) == 4:
+        rest = parts[3]
+        # markers= always comes before reason= and never contains ' | '
+        if rest.startswith(run_logging.MARKERS_FIELD_PREFIX):
+            # consume the markers field; the rest (if any) is the reason field
+            after_markers = rest.split(sep, 1)
+            raw_markers = after_markers[0].removeprefix(run_logging.MARKERS_FIELD_PREFIX)
+            markers = frozenset(m for m in raw_markers.split(",") if m)
+            if len(after_markers) == 2:
+                reason = after_markers[1].removeprefix(run_logging.REASON_FIELD_PREFIX)
+        elif rest.startswith(run_logging.REASON_FIELD_PREFIX):
+            reason = rest.removeprefix(run_logging.REASON_FIELD_PREFIX)
+
+    return LoggedTestResult(outcome, duration_ms, test_id, reason, markers)
 
 
 def parse_request_record(message):
@@ -263,11 +306,37 @@ def render_errors_section(summary):
     return "\n".join(lines)
 
 
+def render_classification_section(title, test_results, marker_candidates):
+    """Renders a breakdown table (by type, priority, or stage) grouped by one set of markers.
+
+    Tests without any of the candidate markers are grouped as 'unclassified'; this includes
+    old log lines written before the markers field was added.
+    """
+    groups = defaultdict(list)
+    for result in test_results:
+        key = result.first_marker_of(marker_candidates)
+        groups[key].append(result)
+
+    rows = []
+    for value in list(marker_candidates) + ([UNCLASSIFIED] if UNCLASSIFIED in groups else []):
+        group = groups.get(value, [])
+        if not group:
+            continue
+        outcome_counts = count_outcomes(group)
+        rows.append([value, len(group), *outcome_counts.values()])
+
+    header = ["Value", "Tests", *OUTCOMES_IN_REPORT_ORDER]
+    return "\n".join([f"## Results by {title}", render_markdown_table(header, rows)])
+
+
 def render_report(summary, log_file_name):
     sections = [
         render_run_section(summary, log_file_name),
         render_totals_section(summary.test_results),
         render_modules_section(summary.test_results),
+        render_classification_section("type", summary.test_results, TYPE_MARKERS),
+        render_classification_section("priority", summary.test_results, PRIORITY_MARKERS),
+        render_classification_section("stage", summary.test_results, STAGE_MARKERS),
         render_slowest_requests_section(summary.requests),
         render_failures_section(summary),
         render_errors_section(summary),
