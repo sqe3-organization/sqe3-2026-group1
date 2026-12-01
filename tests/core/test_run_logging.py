@@ -113,3 +113,48 @@ def test_the_result_message_of_a_failed_test_ends_with_the_reason():
     result = ExecutedTestResult(outcome=FAILED, duration_ms=540, reason="assert 200 == 422")
 
     assert build_result_message(TEST_ID, result) == f"RESULT FAILED | 540 ms | {TEST_ID} | reason=assert 200 == 422"
+
+
+# ----------------------------------------------------------------- markers in the result message
+
+
+def test_the_result_message_includes_classification_markers_in_sorted_order():
+    result = ExecutedTestResult(outcome=PASSED, duration_ms=312, reason="")
+
+    message = build_result_message(TEST_ID, result, {"happy_path", "p1", "regression", "smoke"})
+
+    assert "markers=happy_path,p1,regression,smoke" in message
+
+
+def test_the_result_message_excludes_non_classification_markers():
+    result = ExecutedTestResult(outcome=PASSED, duration_ms=312, reason="")
+
+    message = build_result_message(TEST_ID, result, {"no_token", "python", "asyncio", "happy_path"})
+
+    assert "markers=happy_path,no_token" in message
+    assert "python" not in message
+    assert "asyncio" not in message
+
+
+def test_the_result_message_has_no_markers_field_when_no_classification_markers_match():
+    result = ExecutedTestResult(outcome=PASSED, duration_ms=312, reason="")
+
+    message = build_result_message(TEST_ID, result, {"python", "asyncio"})
+
+    assert "markers=" not in message
+
+
+def test_the_result_message_has_no_markers_field_when_markers_is_empty():
+    result = ExecutedTestResult(outcome=PASSED, duration_ms=312, reason="")
+
+    message = build_result_message(TEST_ID, result, set())
+
+    assert "markers=" not in message
+
+
+def test_the_result_message_puts_markers_before_reason():
+    result = ExecutedTestResult(outcome=FAILED, duration_ms=540, reason="assert 200 == 422")
+
+    message = build_result_message(TEST_ID, result, {"negative", "p2"})
+
+    assert "markers=negative,p2 | reason=assert 200 == 422" in message

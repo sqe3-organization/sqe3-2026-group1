@@ -300,3 +300,147 @@ def test_the_command_fails_with_a_clear_message_when_there_is_no_log(tmp_path, m
 
     assert exit_code == 1
     assert "No log file found" in capsys.readouterr().out
+
+
+# ----------------------------------------------------------------- markers in parse_test_result
+
+
+def test_a_result_line_with_markers_is_parsed_with_the_markers_as_a_frozenset():
+    result = parse_test_result(
+        f"RESULT PASSED | 100 ms | {TEST_ID} | markers=happy_path,p1,regression"
+    )
+
+    assert result is not None
+    assert result.markers == frozenset({"happy_path", "p1", "regression"})
+    assert result.reason == ""
+
+
+def test_a_result_line_without_markers_has_an_empty_markers_frozenset():
+    result = parse_test_result(f"RESULT PASSED | 100 ms | {TEST_ID}")
+
+    assert result is not None
+    assert result.markers == frozenset()
+
+
+def test_a_result_line_with_markers_and_reason_keeps_both_correctly():
+    result = parse_test_result(
+        f"RESULT FAILED | 100 ms | {TEST_ID} | markers=negative,p2 | reason=assert 'a | b' == 'c'"
+    )
+
+    assert result is not None
+    assert result.markers == frozenset({"negative", "p2"})
+    assert result.reason == "assert 'a | b' == 'c'"
+
+
+# ----------------------------------------------------------------- LoggedTestResult.first_marker_of
+
+
+def test_first_marker_of_returns_the_first_candidate_found():
+    result = LoggedTestResult(
+        outcome="FAILED", duration_ms=100, test_id=TEST_ID, reason="",
+        markers=frozenset({"p2", "regression", "negative"}),
+    )
+
+    assert result.first_marker_of(("happy_path", "negative", "boundary")) == "negative"
+
+
+def test_first_marker_of_returns_unclassified_when_no_candidate_matches():
+    result = LoggedTestResult(
+        outcome="PASSED", duration_ms=100, test_id=TEST_ID, reason="",
+        markers=frozenset({"smoke"}),
+    )
+
+    assert result.first_marker_of(("p1", "p2", "p3")) == log_report.UNCLASSIFIED
+
+
+def test_first_marker_of_honours_the_order_of_candidates():
+    """The first candidate in the list wins, not the first marker alphabetically."""
+    result = LoggedTestResult(
+        outcome="PASSED", duration_ms=100, test_id=TEST_ID, reason="",
+        markers=frozenset({"p3", "p1", "p2"}),
+    )
+
+    # Candidates in order p2, p1, p3 — p2 appears first so it must win.
+    assert result.first_marker_of(("p2", "p1", "p3")) == "p2"
+
+
+# ----------------------------------------------------------------- classification sections in the report
+
+
+def _build_marked_result_line(outcome, markers, test_id=TEST_ID, duration_ms=100, reason=""):
+    """A RESULT log line that includes a markers= field."""
+    result = run_logging.ExecutedTestResult(outcome=outcome, duration_ms=duration_ms, reason=reason)
+    level = logging.getLevelName(run_logging.LOG_LEVEL_BY_OUTCOME[outcome])
+    message = run_logging.build_result_message(test_id, result, markers)
+    return build_log_line(level, message)
+
+
+def test_the_report_includes_results_by_type_section(tmp_path):
+    log_file_path = write_log_file(
+        tmp_path,
+        _build_marked_result_line("PASSED", {"happy_path", "p1", "smoke"}, test_id="tests/repos/test_a.py::test_1"),
+        _build_marked_result_line("FAILED", {"negative", "p2", "regression"}, test_id="tests/repos/test_a.py::test_2"),
+    )
+
+    report_text = generate_report(log_file_path)
+
+    assert "## Results by type" in report_text
+    assert "| happy_path |" in report_text
+    assert "| negative |" in report_text
+
+
+def test_the_report_includes_results_by_priority_section(tmp_path):
+    log_file_path = write_log_file(
+        tmp_path,
+        _build_marked_result_line("PASSED", {"happy_path", "p1", "smoke"}, test_id="tests/repos/test_a.py::test_1"),
+        _build_marked_result_line("FAILED", {"negative", "p2", "regression"}, test_id="tests/repos/test_a.py::test_2"),
+    )
+
+    report_text = generate_report(log_file_path)
+
+    assert "## Results by priority" in report_text
+    assert "| p1 |" in report_text
+    assert "| p2 |" in report_text
+
+
+def test_the_report_includes_results_by_stage_section(tmp_path):
+    log_file_path = write_log_file(
+        tmp_path,
+        _build_marked_result_line("PASSED", {"happy_path", "p1", "smoke"}, test_id="tests/repos/test_a.py::test_1"),
+        _build_marked_result_line("FAILED", {"negative", "p2", "regression"}, test_id="tests/repos/test_a.py::test_2"),
+    )
+
+    report_text = generate_report(log_file_path)
+
+    assert "## Results by stage" in report_text
+    assert "| smoke |" in report_text
+    assert "| regression |" in report_text
+
+
+def test_unclassified_tests_appear_in_classification_sections(tmp_path):
+    """Old-format RESULT lines (no markers field) must be counted as 'unclassified' in every table."""
+    log_file_path = write_log_file(
+        tmp_path,
+        build_result_line("PASSED"),  # old format — no markers field
+    )
+
+    report_text = generate_report(log_file_path)
+
+    assert "| unclassified |" in report_text
+
+
+def test_the_report_counts_are_correct_in_the_type_section(tmp_path):
+    """2 happy_path PASSED, 1 negative FAILED — verify row counts."""
+    log_file_path = write_log_file(
+        tmp_path,
+        _build_marked_result_line("PASSED", {"happy_path", "p1", "smoke"}, test_id="tests/repos/test_a.py::test_1"),
+        _build_marked_result_line("PASSED", {"happy_path", "p1", "regression"}, test_id="tests/repos/test_a.py::test_2"),
+        _build_marked_result_line("FAILED", {"negative", "p2", "regression"}, test_id="tests/repos/test_a.py::test_3"),
+    )
+
+    report_text = generate_report(log_file_path)
+
+    # happy_path row: 2 total, 2 PASSED, 0 FAILED
+    assert "| happy_path | 2 | 2 | 0 | 0 | 0 |" in report_text
+    # negative row: 1 total, 0 PASSED, 1 FAILED
+    assert "| negative | 1 | 0 | 1 | 0 | 0 |" in report_text
