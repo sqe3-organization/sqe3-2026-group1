@@ -1,5 +1,7 @@
 """Fixtures of the Repositories tests (tests/repositories/conftest.py).
 """
+import os
+
 import pytest
 
 from config import settings
@@ -40,11 +42,18 @@ def leftovers_cleanup(github):
     """Deletes qa-pm-* test repositories before the session starts (leftovers from previous runs)
     and again after the session ends (safety net for fixtures that did not clean up).
 
-    Runs delete_leftovers at setup AND teardown.
+    Runs delete_leftovers at setup AND teardown in sequential runs.
+    Under pytest-xdist (PYTEST_XDIST_WORKER is set), the global prefix sweep is skipped because
+    each worker starts and finishes its own session independently and would delete active test
+    repositories created by sibling workers; per-test fixtures still clean up their own repos.
+
     Teardown order: leftovers_cleanup is configured before shared_public_repo (autouse fires
     first), so it tears down AFTER shared_public_repo. By the time delete_leftovers runs at
     session end, shared_public_repo has already been deleted and will not appear in the listing.
     """
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        yield
+        return
     if settings.TOKEN:
         delete_leftovers(github)
     yield

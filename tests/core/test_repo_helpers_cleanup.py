@@ -133,3 +133,43 @@ def test_is_test_repo_true_for_correct_prefix():
 
 def test_is_test_repo_false_for_wrong_prefix():
     assert not is_test_repo("random-repo")
+
+
+# ---------------------------------------------------------------------------
+# Parallel safety of tests/repositories/conftest.py::leftovers_cleanup
+# ---------------------------------------------------------------------------
+
+def test_leftovers_cleanup_skips_in_xdist_worker(monkeypatch):
+    """Inside an xdist worker, leftovers_cleanup must not sweep sibling workers' active repos."""
+    from unittest.mock import patch
+    import tests.repositories.conftest as repo_conftest
+
+    monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw0")
+    monkeypatch.setattr(settings, "TOKEN", "fake-token")
+
+    with patch.object(repo_conftest, "delete_leftovers") as mock_delete:
+        gen = repo_conftest.leftovers_cleanup.__wrapped__(object())
+        next(gen)
+        with pytest.raises(StopIteration):
+            next(gen)
+
+    mock_delete.assert_not_called()
+
+
+def test_leftovers_cleanup_runs_before_and_after_in_sequential_mode(monkeypatch):
+    """Outside xdist workers, leftovers_cleanup runs delete_leftovers at setup and teardown."""
+    from unittest.mock import patch
+    import tests.repositories.conftest as repo_conftest
+
+    monkeypatch.delenv("PYTEST_XDIST_WORKER", raising=False)
+    monkeypatch.setattr(settings, "TOKEN", "fake-token")
+    fake_client = object()
+
+    with patch.object(repo_conftest, "delete_leftovers") as mock_delete:
+        gen = repo_conftest.leftovers_cleanup.__wrapped__(fake_client)
+        next(gen)
+        assert mock_delete.call_count == 1
+        with pytest.raises(StopIteration):
+            next(gen)
+        assert mock_delete.call_count == 2
+
