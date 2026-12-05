@@ -4,6 +4,7 @@ Code before `yield` is the setup (precondition), code after `yield` is the teard
 The scope decides how often it runs: "function" (every test), "module" (once per file),
 "session" (once per run). This replaces Postman's pre-request scripts and the Teardown folder.
 """
+import os
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,20 @@ logger = get_file_only_logger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 reports_by_test = {}  # test id -> {phase: pytest report}, until the teardown phase finishes
 _generated_report_path = None  # set by pytest_sessionfinish; read by pytest_terminal_summary
+_is_xdist_controller = False  # True only in the xdist controller process (pytest -n ...)
+
+
+def pytest_configure(config):
+    """Detect whether this process is the pytest-xdist controller.
+
+    Under pytest-xdist, each worker executes tests and emits START/RESULT log lines with its
+    worker id (gw0, gw1, ...), while the controller only dispatches work and re-emits reports
+    received from workers. Skipping START/RESULT logging in the controller prevents duplicate
+    entries and double-counted totals in the generated Markdown report.
+    """
+    global _is_xdist_controller
+    numprocesses = getattr(config.option, "numprocesses", None)
+    _is_xdist_controller = bool(numprocesses) and not os.environ.get("PYTEST_XDIST_WORKER")
 
 
 def classify_collected_tests(items):
@@ -62,7 +77,6 @@ def pytest_sessionfinish(exitstatus):
     Workers are identified by the PYTEST_XDIST_WORKER environment variable.
     If report generation fails the error is logged and the exit status is never changed.
     """
-    import os
     global _generated_report_path
     logger.info("Test run finished | exit_status=%s", int(exitstatus))
     if os.environ.get("PYTEST_XDIST_WORKER"):
@@ -100,12 +114,16 @@ def pytest_fixture_post_finalizer(fixturedef):
 
 def pytest_runtest_logstart(nodeid):
     """pytest hook: a test is about to start."""
+    if _is_xdist_controller:
+        return  # already logged by the worker that executes the test
     logger.info("START %s", nodeid)
 
 
 def pytest_runtest_logreport(report):
     """pytest hook: collects the reports of the three phases and logs the result of the test
     once its teardown has finished."""
+    if _is_xdist_controller:
+        return  # already logged by the worker; prevents double-counting in the report
     reports_by_phase = reports_by_test.setdefault(report.nodeid, {})
     reports_by_phase[report.when] = report
     if report.when != "teardown":
