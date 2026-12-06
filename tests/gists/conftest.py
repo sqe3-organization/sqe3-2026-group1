@@ -12,9 +12,10 @@ from core import gist_helpers
 
 
 def _test_case_id(request):
-    """Extracts the test case ID, including parametrized test names."""
-    test_name = request.node.name.split("[")[0]
-    return test_name.split("_verify")[0].removeprefix("test_")
+    callspec = getattr(request.node, "callspec", None)
+    if callspec is not None:
+        return callspec.id.split("-")[0].lower()
+    return request.node.name.split("_verify")[0].removeprefix("test_")
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -26,9 +27,8 @@ def remove_leftover_test_gists_before_and_after_session(github):
 
 @pytest.fixture(autouse=True)
 def pause_between_tests(request):
-    """Waits only after tests that make authenticated API requests."""
     yield
-    if settings.TOKEN and request.node.get_closest_marker("requires_token"):
+    if "github" in request.fixturenames and settings.TOKEN:
         time.sleep(settings.GIST_PAUSE_SECONDS)
 
 
@@ -37,6 +37,17 @@ def gist_ids_to_clean_up(github):
     ids = []
     yield ids
     gist_helpers.cleanup_gists(github, ids)
+
+
+@pytest.fixture
+def post_gist(github, gist_ids_to_clean_up):
+    def post(payload, client=None):
+        response = gist_helpers.post_gist(client or github, payload)
+        if response.status_code == 201:
+            gist_ids_to_clean_up.append(response.json()["id"])
+        return response
+
+    return post
 
 
 @pytest.fixture
@@ -52,7 +63,7 @@ def existing_public_gist(github, gist_ids_to_clean_up, request):
         github,
         _test_case_id(request),
         files=gist_helpers.build_files("public.txt"),
-        public=True,
+        public=True
     )
     gist_ids_to_clean_up.append(gist["id"])
     return gist
@@ -65,13 +76,3 @@ def deleted_gist(github, existing_gist):
         f"Precondition failed: could not delete the Gist ({response.status_code})"
     )
     return existing_gist
-
-
-@pytest.fixture
-def post_gist(github):
-    """Provides the function used to create a Gist through the shared helper."""
-
-    def _post_gist(payload):
-        return gist_helpers.post_gist(github, payload)
-
-    return _post_gist

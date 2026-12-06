@@ -1,112 +1,69 @@
 [
   {
-    "id": "POST_001",
-    "title": "Create a Gist with valid data",
-    "description": "Test Gist description",
+    "id": "TC_GIST_POST_001",
+    "title": "verify that a gist can be created with valid data",
+    "markers": ["smoke"],
     "payload": {
-      "description": "Test Gist description",
+      "description": "{{gist_description}}",
       "public": false,
-      "files": {
-        "test.txt": {
-          "content": "This is a test file"
-        }
-      }
-    },
-    "expected_status": 201,
-    "markers": ["positive", "smoke"]
+      "files": {"hello.py": {"content": "{{file_content}}"}}
+    }
   },
   {
-    "id": "POST_005",
-    "title": "Create a Gist with an empty filename",
+    "id": "TC_GIST_POST_005",
+    "title": "verify that a gist can be created with an empty filename",
+    "markers": ["boundary"],
     "payload": {
-      "description": "Empty filename test",
+      "description": "{{gist_description}}",
       "public": false,
-      "files": {
-        "": {
-          "content": "Test content"
-        }
-      }
-    },
-    "expected_status": 201,
-    "markers": ["positive", "boundary"]
+      "files": {"": {"content": "Testing an empty filename."}}
+    }
   },
   {
-    "id": "POST_006",
-    "title": "Create a Gist without description",
+    "id": "TC_GIST_POST_006",
+    "title": "verify that a gist can be created without a description",
     "payload": {
       "public": false,
-      "files": {
-        "description-omitted.txt": {
-          "content": "Gist without description"
-        }
-      }
-    },
-    "expected_status": 201,
-    "markers": ["positive", "boundary"]
+      "files": {"hello.txt": {"content": "Gist without description."}}
+    }
   },
   {
-    "id": "POST_007",
-    "title": "Create a private Gist when public is omitted",
+    "id": "TC_GIST_POST_007",
+    "title": "verify that a gist is private when public is not sent",
     "payload": {
-      "description": "Private by default",
-      "files": {
-        "private.txt": {
-          "content": "Private Gist content"
-        }
-      }
-    },
-    "expected_status": 201,
-    "expected_public": false,
-    "markers": ["positive"]
+      "description": "{{gist_description}}",
+      "files": {"hello.txt": {"content": "Testing default visibility."}}
+    }
   },
   {
-    "id": "POST_008",
-    "title": "Create a Gist with multiple files",
+    "id": "TC_GIST_POST_008",
+    "title": "verify that a gist can be created with multiple files",
     "payload": {
-      "description": "Multiple files test",
+      "description": "{{gist_description}}",
       "public": false,
       "files": {
-        "first.txt": {
-          "content": "First file"
-        },
-        "second.txt": {
-          "content": "Second file"
-        }
+        "hello.txt": {"content": "{{file_content}}"},
+        "notes.txt": {"content": "{{file_content}}"}
       }
-    },
-    "expected_status": 201,
-    "expected_file_count": 2,
-    "markers": ["positive"]
+    }
   },
   {
-    "id": "POST_009",
-    "title": "Create a public Gist",
+    "id": "TC_GIST_POST_009",
+    "title": "verify that a public gist can be created",
     "payload": {
-      "description": "Public Gist test",
+      "description": "{{gist_description}}",
       "public": true,
-      "files": {
-        "public.txt": {
-          "content": "Public Gist content"
-        }
-      }
-    },
-    "expected_status": 201,
-    "expected_public": true,
-    "markers": ["positive"]
+      "files": {"public.txt": {"content": "{{file_content}}"}}
+    }
   },
   {
-    "id": "POST_010",
-    "title": "Create a Gist with Unicode content",
+    "id": "TC_GIST_POST_010",
+    "title": "verify that a gist can be created with unicode content",
+    "markers": ["boundary"],
     "payload": {
-      "description": "Unicode test",
+      "description": "{{gist_description}}",
       "public": false,
-      "files": {
-        "unicode.txt": {
-          "content": "This is a test with regular text."
-        }
-      }
-    },
-    "expected_status": 201,
-    "markers": ["positive", "boundary"]
+      "files": {"unicode.txt": {"content": "ñ, ¿qué tal? — 日本語"}}
+    }
   }
 ]

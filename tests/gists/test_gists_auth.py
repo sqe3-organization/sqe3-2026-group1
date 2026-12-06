@@ -1,23 +1,26 @@
-"""Authentication tests for POST /gists.
-These tests check that a Gist cannot be created using an invalid token.
-The test without a token is covered in test_gists_post.py (TC_GIST_POST_002).
+"""Authentication tests for the Gists endpoints.
+
+Each case of data/gists/auth.json names the client (anonymous or invalid_client) and the operation
+(create = POST /gists, list = GET /gists) and the error that GitHub must return.
+None of them needs GITHUB_TOKEN.
 """
 
 import pytest
 
-from config.settings import Endpoints
+from core import gist_helpers
 from core.assertions import assert_error
+from core.dataset_loader import dataset_params
+
+OPERATIONS = {
+    "create": lambda client: gist_helpers.post_gist(client, gist_helpers.build_payload("Must not be created")),
+    "list": lambda client: gist_helpers.list_gists(client),
+}
 
 
-@pytest.mark.negative
-@pytest.mark.no_token
-def test_tc_gist_auth_001_verify_that_a_gist_cannot_be_created_with_an_invalid_token(invalid_client):
-    new_gist = {
-        "description": "Must not be created",
-        "public": False,
-        "files": {"hello.txt": {"content": "Invalid token"}}
-    }
+@pytest.mark.parametrize("case", dataset_params("gists/auth.json"))
+def test_gist_operation_is_rejected_without_valid_credentials(case, request):
+    client = request.getfixturevalue(case["client"])
 
-    response = invalid_client.post(Endpoints.GISTS, json=new_gist)
+    response = OPERATIONS[case["operation"]](client)
 
-    assert_error(response, 401, "Bad credentials")
+    assert_error(response, case["expected_status"], case["expected_message"])
