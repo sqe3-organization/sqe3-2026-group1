@@ -70,13 +70,10 @@ def delete_gist(client, gist_id):
 
 def cleanup_gists(client, gist_ids):
     """Deletes the Gists created during a test.
-  
-      A 404 response is accepted because a test may have already deleted the Gist.
-    """
+      A 404 response is accepted because a test may have already deleted the Gist. """
     for gist_id in gist_ids:
         response = delete_gist(client, gist_id)
         log_cleanup_result(logger, f"gist {gist_id}", response)
-
     gist_ids.clear()
 
 

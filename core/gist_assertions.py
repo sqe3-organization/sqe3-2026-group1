@@ -11,7 +11,7 @@ def assert_gist_matches_post_payload(gist, payload):
     assert len(gist["files"]) == len(sent_files), f"expected {len(sent_files)} files, got {list(gist['files'])}"
     for name, spec in sent_files.items():
         if name == "":
-            continue  
+            continue
         assert name in gist["files"], f"file {name!r} not found in {list(gist['files'])}"
         assert gist["files"][name]["content"] == spec["content"], f"content of {name!r}"
 

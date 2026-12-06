@@ -3,6 +3,7 @@
 import json
 import re
 from pathlib import Path
+
 import pytest
 
 from core import data_factory

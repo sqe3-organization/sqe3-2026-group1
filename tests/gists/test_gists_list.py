@@ -1,7 +1,7 @@
 """Tests for GET /gists (List gists) and GET /gists/public (List public gists).
 
 The cases are in data/gists/list.json: the client, the endpoint, the query parameters and the
-expected size of the list. 
+expected size of the list.
 """
 
 import pytest

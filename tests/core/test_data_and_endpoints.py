@@ -70,7 +70,7 @@ def test_random_texts_are_not_empty():
 def test_issue_endpoints_point_to_the_test_repository():
     base = f"/repos/{settings.OWNER}/{settings.REPO}"
 
-    assert Endpoints.ISSUES == f"{base}/issues"
+    assert f"{base}/issues" == Endpoints.ISSUES
     assert Endpoints.issue(7) == f"{base}/issues/7"
     assert Endpoints.issue_lock(7) == f"{base}/issues/7/lock"
 

@@ -25,6 +25,7 @@ def isolated_logging(monkeypatch):
         framework_logger.addHandler(handler)
     framework_logger.setLevel(level_of_the_run)
 
+
 def build_response(status_code=200, body=None, headers=None, elapsed_ms=10):
     """A real requests.Response, so the assertions of core/ are tested with the type they receive."""
     import datetime
@@ -67,9 +68,11 @@ class FakeClient:
     def delete(self, path):
         return self._next("DELETE", path)
 
+
 @pytest.fixture
 def make_response():
     return build_response
+
 
 @pytest.fixture
 def fake_client():
