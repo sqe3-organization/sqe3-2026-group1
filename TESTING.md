@@ -45,7 +45,10 @@ Every run writes a log file in `logs/` (console and file, level set by `LOG_LEVE
 ```bash
 LOG_LEVEL=DEBUG pytest                   # DEBUG also records every request and its time
 python -m core.log_report                # report of the newest log, saved in reports/
+python -m core.api_coverage              # API coverage of the newest DEBUG log, saved in reports/
 ```
+
+How the API coverage is measured, and the results of the last measurement, are in [docs/api-coverage.md](docs/api-coverage.md).
 
 The conventions (levels, format, wording, what is never logged) are in [docs/logger-conventions.md](docs/logger-conventions.md).
 
