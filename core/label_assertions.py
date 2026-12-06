@@ -1,5 +1,6 @@
-
 from urllib.parse import quote
+
+from pytest_check import check
 
 from config.settings import Endpoints
 
@@ -8,13 +9,15 @@ NOT_FOUND_STATUS_CODE = 404
 
 
 def assert_label_matches(actual_label, expected_label):
-    assert actual_label["name"] == expected_label["name"]
-    assert actual_label["description"] == expected_label["description"]
+    """Name, description and color are compared with soft checks: a label that differs
+    in more than one field reports every difference."""
+    check.equal(actual_label["name"], expected_label["name"], "label name")
+    check.equal(actual_label["description"], expected_label["description"], "label description")
     assert_same_color_ignoring_case(actual_label["color"], expected_label["color"])
 
 
 def assert_same_color_ignoring_case(actual_color, expected_color):
-    assert actual_color.lower() == expected_color.lower()
+    check.equal(actual_color.lower(), expected_color.lower(), "label color")
 
 
 def assert_label_can_be_retrieved(client, label_name):

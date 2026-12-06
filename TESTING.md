@@ -1,4 +1,3 @@
-
 # GitHub Issues API - pytest framework (SQE3, Lab A.3)
 
 API tests for the **Issues** feature of the GitHub REST API, migrated from the Lab 2 Postman collection (30 test cases).
@@ -7,7 +6,7 @@ API tests for the **Issues** feature of the GitHub REST API, migrated from the L
 |---|---|
 | HTTP client | requests |
 | Test runner + hooks (fixtures) | pytest |
-| Assertions | plain `assert` (pytest assertion rewriting) |
+| Assertions | plain `assert` (pytest assertion rewriting); soft checks with pytest-check |
 | Parameter types | jsonschema |
 | Test data | Faker |
 | Config / secrets | python-dotenv (`.env`) |
@@ -37,6 +36,17 @@ pytest -m "negative or boundary"         # by type of test
 pytest -m "labels and p1"                # by area and priority
 pytest --html=reports/report.html --self-contained-html --junitxml=reports/junit.xml
 ```
+
+### Fail-fast
+
+By default a run reports every failing test. To stop earlier:
+
+```bash
+pytest -m smoke -x                       # stop at the first failed test
+pytest -m regression --maxfail=5         # stop after five failed tests
+```
+
+With `-n` (pytest-xdist) the tests already running in other workers still finish. More in [docs/fail-fast-and-soft-assertions.md](docs/fail-fast-and-soft-assertions.md).
 
 ## Logs and report
 
@@ -72,6 +82,7 @@ tests/issues/           one file per endpoint: auth, post, patch, get, lock, e2e
 - Files `test_<endpoint>.py`; functions `test_<tc_id>_verify_that_...`, so the Lab 1 ID shows in the report.
 - Markers written in the tests: `smoke`, `negative`, `boundary`, `e2e`, `no_token`. Added automatically when pytest collects the tests: `happy_path`, `p1`, `p2`, `p3`, `regression` and the area (`issues`, `labels`...). All are declared in `pytest.ini` (`--strict-markers` on). The rules are in [docs/test-organization.md](docs/test-organization.md).
 - Every test checks status code, headers, body and, where it applies, schema and data integrity (a second GET).
+- Shared helpers that verify several independent things use soft checks (`pytest-check`): the test reports every difference, not only the first. Checks that depend on a previous one (status code, schema) stay as plain `assert`.
 - Each test creates its own data through fixtures and cleans it up after `yield`. GitHub does not allow deleting issues, so cleanup closes them as `not_planned`.
 
 ---

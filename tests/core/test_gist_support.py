@@ -18,12 +18,16 @@ def test_post_assertion_accepts_a_gist_that_reflects_the_payload():
     assert_gist_matches_post_payload(gist({"a.txt": "x"}, public=True), payload)
 
 
-def test_post_assertion_expects_a_private_gist_when_public_was_not_sent():
+def test_post_assertion_expects_a_private_gist_when_public_was_not_sent(take_soft_failures):
     payload = {"description": "d", "files": {"a.txt": {"content": "x"}}}
 
     assert_gist_matches_post_payload(gist({"a.txt": "x"}, public=False), payload)
-    with pytest.raises(AssertionError):
-        assert_gist_matches_post_payload(gist({"a.txt": "x"}, public=True), payload)
+    assert not take_soft_failures()
+
+    assert_gist_matches_post_payload(gist({"a.txt": "x"}, public=True), payload)
+    failures = take_soft_failures()
+    assert len(failures) == 1
+    assert "public" in failures[0]
 
 
 def test_post_assertion_expects_no_description_when_none_was_sent():
@@ -33,15 +37,35 @@ def test_post_assertion_expects_no_description_when_none_was_sent():
 
 
 @pytest.mark.parametrize(
-    "returned",
-    [gist({"a.txt": "other"}), gist({"b.txt": "x"}), gist({"a.txt": "x", "b.txt": "x"}), gist({"a.txt": "x"}, "wrong")],
+    "returned, expected_failure",
+    [
+        (gist({"a.txt": "other"}), "content of 'a.txt'"),
+        (gist({"b.txt": "x"}), "file 'a.txt' not found"),
+        (gist({"a.txt": "x", "b.txt": "x"}), "expected 1 files"),
+        (gist({"a.txt": "x"}, "wrong"), "description"),
+    ],
     ids=["different_content", "different_name", "extra_file", "different_description"],
 )
-def test_post_assertion_detects_a_gist_that_differs_from_the_payload(returned):
+def test_post_assertion_detects_a_gist_that_differs_from_the_payload(returned, expected_failure, take_soft_failures):
     payload = {"description": "d", "public": False, "files": {"a.txt": {"content": "x"}}}
 
-    with pytest.raises(AssertionError):
-        assert_gist_matches_post_payload(returned, payload)
+    assert_gist_matches_post_payload(returned, payload)
+
+    failures = take_soft_failures()
+    assert len(failures) == 1
+    assert expected_failure in failures[0]
+
+
+def test_post_assertion_reports_every_difference_together(take_soft_failures):
+    payload = {"description": "d", "public": True, "files": {"a.txt": {"content": "x"}}}
+
+    assert_gist_matches_post_payload(gist({"a.txt": "other"}, description="wrong", public=False), payload)
+
+    failures = take_soft_failures()
+    assert len(failures) == 3
+    assert "description" in failures[0]
+    assert "public" in failures[1]
+    assert "content of 'a.txt'" in failures[2]
 
 
 def test_post_assertion_only_counts_files_when_the_filename_was_empty():
@@ -65,21 +89,61 @@ def test_patch_assertion_accepts_a_rename_and_a_removal():
 
 
 @pytest.mark.parametrize(
-    "payload, returned",
+    "payload, returned, expected_failures",
     [
-        ({"files": {"a.txt": {"filename": "b.txt"}}}, gist({"a.txt": "x", "keep.txt": "k"})),
-        ({"files": {"a.txt": {"filename": "b.txt"}}}, gist({"a.txt": "x", "b.txt": "x", "keep.txt": "k"})),
-        ({"files": {"a.txt": None}}, gist({"a.txt": "x", "keep.txt": "k"})),
-        ({"files": {"a.txt": {"content": "y"}}}, gist({"a.txt": "x", "keep.txt": "k"})),
-        ({"description": "new"}, gist({"a.txt": "x", "keep.txt": "k"}, "old")),
-        ({"description": "new"}, gist({"a.txt": "x"}, "new")),
+        (
+            {"files": {"a.txt": {"filename": "b.txt"}}},
+            gist({"a.txt": "x", "keep.txt": "k"}),
+            ["file 'b.txt' not found", "old name 'a.txt' should have disappeared"],
+        ),
+        (
+            {"files": {"a.txt": {"filename": "b.txt"}}},
+            gist({"a.txt": "x", "b.txt": "x", "keep.txt": "k"}),
+            ["old name 'a.txt' should have disappeared"],
+        ),
+        (
+            {"files": {"a.txt": None}},
+            gist({"a.txt": "x", "keep.txt": "k"}),
+            ["file 'a.txt' should have been removed"],
+        ),
+        (
+            {"files": {"a.txt": {"content": "y"}}},
+            gist({"a.txt": "x", "keep.txt": "k"}),
+            ["content of 'a.txt'"],
+        ),
+        (
+            {"description": "new"},
+            gist({"a.txt": "x", "keep.txt": "k"}, "old"),
+            ["description"],
+        ),
+        (
+            {"description": "new"},
+            gist({"a.txt": "x"}, "new"),
+            ["untouched file 'keep.txt' disappeared"],
+        ),
     ],
     ids=["rename_not_applied", "old_name_still_there", "file_not_removed", "content_not_updated",
          "description_not_updated", "untouched_file_disappeared"],
 )
-def test_patch_assertion_detects_a_change_that_was_not_applied(payload, returned):
-    with pytest.raises(AssertionError):
-        assert_gist_matches_patch_payload(returned, payload, {"a.txt", "keep.txt"})
+def test_patch_assertion_detects_a_change_that_was_not_applied(payload, returned, expected_failures, take_soft_failures):
+    assert_gist_matches_patch_payload(returned, payload, {"a.txt", "keep.txt"})
+
+    failures = take_soft_failures()
+    assert len(failures) == len(expected_failures)
+    for failure, expected_failure in zip(failures, expected_failures, strict=True):
+        assert expected_failure in failure
+
+
+def test_patch_assertion_reports_every_change_that_was_not_applied_together(take_soft_failures):
+    payload = {"description": "new", "files": {"a.txt": {"filename": "b.txt"}}}
+
+    assert_gist_matches_patch_payload(gist({"a.txt": "x", "keep.txt": "k"}, "old"), payload, {"a.txt", "keep.txt"})
+
+    failures = take_soft_failures()
+    assert len(failures) == 3
+    assert "description" in failures[0]
+    assert "file 'b.txt' not found" in failures[1]
+    assert "old name 'a.txt' should have disappeared" in failures[2]
 
 
 def test_build_payload_has_two_files_and_is_private_by_default():

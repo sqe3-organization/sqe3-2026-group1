@@ -55,25 +55,56 @@ def test_common_checks_pass_for_a_fast_json_response():
     assert_common(build_response())
 
 
-def test_common_checks_fail_when_the_response_is_too_slow():
+def test_common_checks_fail_when_the_response_is_too_slow(take_soft_failures):
     slow = build_response(elapsed_ms=settings.MAX_RESPONSE_TIME_MS + 1)
 
-    with pytest.raises(AssertionError, match="response took"):
-        assert_common(slow)
+    assert_common(slow)
+
+    failures = take_soft_failures()
+    assert len(failures) == 1
+    assert "response took" in failures[0]
 
 
-def test_common_checks_fail_when_the_content_type_is_not_json():
+def test_common_checks_fail_when_the_content_type_is_not_json(take_soft_failures):
     html = build_response(headers={"Content-Type": "text/html", "X-GitHub-Request-Id": "AB12"})
 
-    with pytest.raises(AssertionError):
-        assert_common(html)
+    assert_common(html)
+
+    failures = take_soft_failures()
+    assert len(failures) == 1
+    assert "not JSON" in failures[0]
 
 
-def test_common_checks_fail_without_the_request_id_header():
+def test_common_checks_fail_without_the_request_id_header(take_soft_failures):
     without_request_id = build_response(headers={"Content-Type": "application/json"})
 
-    with pytest.raises(AssertionError):
-        assert_common(without_request_id)
+    assert_common(without_request_id)
+
+    failures = take_soft_failures()
+    assert len(failures) == 1
+    assert "X-GitHub-Request-Id header is missing" in failures[0]
+
+
+def test_common_checks_report_every_failed_check_together(take_soft_failures):
+    slow_html_without_request_id = build_response(
+        elapsed_ms=settings.MAX_RESPONSE_TIME_MS + 1, headers={"Content-Type": "text/html"}
+    )
+
+    assert_common(slow_html_without_request_id)
+
+    failures = take_soft_failures()
+    assert len(failures) == 3
+    assert "response took" in failures[0]
+    assert "not JSON" in failures[1]
+    assert "X-GitHub-Request-Id header is missing" in failures[2]
+
+
+def test_common_checks_do_not_fail_when_the_content_type_header_is_missing_on_a_204(take_soft_failures):
+    no_content = build_response(status_code=204, headers={"X-GitHub-Request-Id": "AB12"})
+
+    assert_common(no_content)
+
+    assert not take_soft_failures()
 
 
 def test_common_checks_do_not_ask_for_json_on_a_204():
@@ -183,16 +214,33 @@ def test_labels_match_when_only_the_case_of_the_color_differs():
     assert_label_matches({**expected, "color": "1d76db"}, expected)
 
 
-def test_labels_do_not_match_when_the_description_differs():
+def test_labels_do_not_match_when_the_description_differs(take_soft_failures):
     expected = {"name": "qa-pm-x", "description": "d", "color": "1D76DB"}
 
-    with pytest.raises(AssertionError):
-        assert_label_matches({**expected, "description": "other"}, expected)
+    assert_label_matches({**expected, "description": "other"}, expected)
+
+    failures = take_soft_failures()
+    assert len(failures) == 1
+    assert "label description" in failures[0]
 
 
-def test_colors_with_different_values_fail():
-    with pytest.raises(AssertionError):
-        assert_same_color_ignoring_case("1D76DB", "FFFFFF")
+def test_labels_that_differ_in_name_and_color_report_both_differences(take_soft_failures):
+    expected = {"name": "qa-pm-x", "description": "d", "color": "1D76DB"}
+
+    assert_label_matches({**expected, "name": "qa-pm-y", "color": "FFFFFF"}, expected)
+
+    failures = take_soft_failures()
+    assert len(failures) == 2
+    assert "label name" in failures[0]
+    assert "label color" in failures[1]
+
+
+def test_colors_with_different_values_fail(take_soft_failures):
+    assert_same_color_ignoring_case("1D76DB", "FFFFFF")
+
+    failures = take_soft_failures()
+    assert len(failures) == 1
+    assert "label color" in failures[0]
 
 
 def test_label_can_be_retrieved_checks_status_and_name():
