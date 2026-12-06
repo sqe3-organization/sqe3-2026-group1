@@ -2,18 +2,23 @@
 import json
 
 from jsonschema import validate
+from pytest_check import check
 
 from config import settings
 from core.schemas import ERROR_SCHEMA
 
+NO_CONTENT_STATUS_CODE = 204
+
 
 def assert_common(response):
-    """Checks every response must pass: response time, Content-Type and request id header."""
+    """Checks every response must pass: response time, Content-Type and request id header.
+    The three checks are soft: when more than one fails, the test reports all of them."""
     elapsed_ms = response.elapsed.total_seconds() * 1000
-    assert elapsed_ms < settings.MAX_RESPONSE_TIME_MS, f"response took {elapsed_ms:.0f} ms"
-    if response.status_code != 204:
-        assert "application/json" in response.headers["Content-Type"]
-    assert "X-GitHub-Request-Id" in response.headers
+    check.less(elapsed_ms, settings.MAX_RESPONSE_TIME_MS, f"response took {elapsed_ms:.0f} ms")
+    if response.status_code != NO_CONTENT_STATUS_CODE:
+        content_type = response.headers.get("Content-Type", "")
+        check.is_in("application/json", content_type, f"Content-Type is '{content_type}', not JSON")
+    check.is_in("X-GitHub-Request-Id", response.headers, "X-GitHub-Request-Id header is missing")
 
 
 def assert_schema(body, schema):
@@ -37,7 +42,6 @@ def assert_error_contains(response, status, text):
     assert_common(response)
 
 
-NO_CONTENT_STATUS_CODE = 204
 NEXT_PAGE_LINK = "next"
 LAST_PAGE_LINK = "last"
 

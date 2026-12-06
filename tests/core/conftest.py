@@ -2,6 +2,7 @@
 import logging
 
 import pytest
+from pytest_check import check_log
 
 from core.logger import (
     FRAMEWORK_LOGGER_NAME,
@@ -24,6 +25,19 @@ def isolated_logging(monkeypatch):
     for handler in handlers_of_the_run:
         framework_logger.addHandler(handler)
     framework_logger.setLevel(level_of_the_run)
+
+
+@pytest.fixture
+def take_soft_failures():
+    """Returns a function that hands over the soft failures recorded so far and forgets them.
+    A unit test uses it to check that a helper failed without failing itself."""
+
+    def hand_over_recorded_failures():
+        recorded_failures = list(check_log.get_failures())
+        check_log.clear_failures()
+        return recorded_failures
+
+    return hand_over_recorded_failures
 
 
 def build_response(status_code=200, body=None, headers=None, elapsed_ms=10):
