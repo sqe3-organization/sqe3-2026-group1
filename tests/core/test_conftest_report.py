@@ -6,6 +6,7 @@ using monkeypatching so no log file or GitHub call is needed.
 
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+from types import SimpleNamespace
 
 import pytest
 
@@ -169,3 +170,76 @@ def test_pytest_terminal_summary_does_not_print_report_path_when_none(
     normalized_lines = [line.replace("\\", "/") for line in written_lines]
 
     assert not any("Report saved" in line for line in normalized_lines)
+
+
+# ---------------------------------------------------------------------------
+# pytest_configure & xdist deduplication of START / RESULT log lines
+# ---------------------------------------------------------------------------
+
+def test_pytest_configure_detects_xdist_controller(monkeypatch):
+    """When numprocesses is set and PYTEST_XDIST_WORKER is absent, process is the controller."""
+    conftest = _import_conftest()
+    monkeypatch.delenv("PYTEST_XDIST_WORKER", raising=False)
+    monkeypatch.setattr(conftest, "_is_xdist_controller", False)
+
+    fake_config = SimpleNamespace(option=SimpleNamespace(numprocesses=4))
+    conftest.pytest_configure(fake_config)
+
+    assert conftest._is_xdist_controller is True
+
+
+def test_pytest_configure_is_false_for_xdist_worker_and_sequential_run(monkeypatch):
+    """Workers (PYTEST_XDIST_WORKER set) and sequential runs (numprocesses=None) are not controller."""
+    conftest = _import_conftest()
+    monkeypatch.setattr(conftest, "_is_xdist_controller", True)
+
+    # Worker process
+    monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw0")
+    conftest.pytest_configure(SimpleNamespace(option=SimpleNamespace(numprocesses=4)))
+    assert conftest._is_xdist_controller is False
+
+    # Sequential process
+    monkeypatch.delenv("PYTEST_XDIST_WORKER", raising=False)
+    conftest.pytest_configure(SimpleNamespace(option=SimpleNamespace(numprocesses=None)))
+    assert conftest._is_xdist_controller is False
+
+
+def test_xdist_controller_skips_duplicate_start_and_result_logs(monkeypatch):
+    """Under pytest-xdist, the controller skips START and RESULT so tests are not double-counted."""
+    conftest = _import_conftest()
+    monkeypatch.setattr(conftest, "_is_xdist_controller", True)
+
+    fake_report = SimpleNamespace(
+        nodeid="tests/core/test_dummy.py::test_example",
+        when="teardown",
+        keywords={},
+    )
+    with patch.object(conftest.logger, "info") as mock_info, \
+         patch.object(conftest.logger, "log") as mock_log:
+        conftest.pytest_runtest_logstart(fake_report.nodeid)
+        conftest.pytest_runtest_logreport(fake_report)
+
+    mock_info.assert_not_called()
+    mock_log.assert_not_called()
+
+
+def test_worker_or_sequential_logs_start_and_result(monkeypatch):
+    """When not the xdist controller, START and RESULT are logged normally."""
+    conftest = _import_conftest()
+    monkeypatch.setattr(conftest, "_is_xdist_controller", False)
+    monkeypatch.setattr(conftest, "reports_by_test", {})
+
+    nodeid = "tests/core/test_dummy.py::test_example"
+    reports = [
+        SimpleNamespace(nodeid=nodeid, when="setup", outcome="passed", passed=True, failed=False, skipped=False, duration=0.01, longrepr=None, keywords={"smoke": 1}),
+        SimpleNamespace(nodeid=nodeid, when="call", outcome="passed", passed=True, failed=False, skipped=False, duration=0.02, longrepr=None, keywords={"smoke": 1}),
+        SimpleNamespace(nodeid=nodeid, when="teardown", outcome="passed", passed=True, failed=False, skipped=False, duration=0.01, longrepr=None, keywords={"smoke": 1}),
+    ]
+    with patch.object(conftest.logger, "info") as mock_info, \
+         patch.object(conftest.logger, "log") as mock_log:
+        conftest.pytest_runtest_logstart(nodeid)
+        for rep in reports:
+            conftest.pytest_runtest_logreport(rep)
+
+    mock_info.assert_called_once_with("START %s", nodeid)
+    mock_log.assert_called_once()
