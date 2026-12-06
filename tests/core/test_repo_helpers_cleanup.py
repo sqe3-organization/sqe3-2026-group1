@@ -12,6 +12,7 @@ The goal is to verify the logging and the control‑flow of the helper:
    are recorded.
 """
 
+import pytest
 from pathlib import Path
 from types import SimpleNamespace
 
