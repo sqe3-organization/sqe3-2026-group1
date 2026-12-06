@@ -11,6 +11,7 @@ def gist(files, description="d", public=False):
     return {"id": "g1", "description": description, "public": public,
             "files": {name: {"content": content} for name, content in files.items()}}
 
+
 def test_post_assertion_accepts_a_gist_that_reflects_the_payload():
     payload = {"description": "d", "public": True, "files": {"a.txt": {"content": "x"}}}
 
@@ -48,6 +49,7 @@ def test_post_assertion_only_counts_files_when_the_filename_was_empty():
 
     assert_gist_matches_post_payload(gist({"gistfile1.txt": "x"}), payload)
 
+
 def test_patch_assertion_accepts_an_updated_description_and_content():
     payload = {"description": "new", "files": {"a.txt": {"content": "y"}}}
 
@@ -78,6 +80,7 @@ def test_patch_assertion_accepts_a_rename_and_a_removal():
 def test_patch_assertion_detects_a_change_that_was_not_applied(payload, returned):
     with pytest.raises(AssertionError):
         assert_gist_matches_patch_payload(returned, payload, {"a.txt", "keep.txt"})
+
 
 def test_build_payload_has_two_files_and_is_private_by_default():
     payload = gist_helpers.build_payload()

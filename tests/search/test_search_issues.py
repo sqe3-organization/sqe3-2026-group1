@@ -1,5 +1,11 @@
 """TC_SEARCH_ISS_001 to TC_SEARCH_ISS_003."""
 
+import pytest
+
+from config.settings import Endpoints
+from core.assertions import assert_common, assert_schema
+from core.schemas import SEARCH_ISSUES_SCHEMA
+
 
 def test_TC_SEARCH_ISS_001_search_by_repo(anonymous_client):
     """Verify issues can be searched by repo."""
@@ -34,11 +40,6 @@ GitHub represents pull requests as issues in the Search API, so the
 endpoint returns both. Tests use the public octocat/Hello-World repository
 to have stable, predictable results without touching our own test data.
 """
-import pytest
-
-from config.settings import Endpoints
-from core.assertions import assert_common, assert_schema
-from core.schemas import SEARCH_ISSUES_SCHEMA
 
 
 # ----------------------------------------------------------------- SEARCH_ISS_001: basic issue search with token

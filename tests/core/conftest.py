@@ -1,5 +1,4 @@
 """Fixtures shared by the unit tests of the framework (tests/core)."""
-
 import logging
 
 import pytest
@@ -12,71 +11,66 @@ from core.logger import (
 )
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def isolated_logging(monkeypatch):
-    """Provides isolated logging handlers for unit tests."""
-    logger = logging.getLogger(FRAMEWORK_LOGGER_NAME)
-    previous_handlers = get_framework_handlers()
-
-    for handler in previous_handlers:
-        logger.removeHandler(handler)
-
-    monkeypatch.delenv(RUN_ID_ENVIRONMENT_VARIABLE, raising=False)
-
-    yield logger
-
+    framework_logger = logging.getLogger(FRAMEWORK_LOGGER_NAME)
+    handlers_of_the_run = get_framework_handlers()
+    level_of_the_run = framework_logger.level
+    for handler in handlers_of_the_run:
+        framework_logger.removeHandler(handler)
+    monkeypatch.setenv(RUN_ID_ENVIRONMENT_VARIABLE, "unit_test_run")
+    yield
     shutdown_logging()
+    for handler in handlers_of_the_run:
+        framework_logger.addHandler(handler)
+    framework_logger.setLevel(level_of_the_run)
 
+def build_response(status_code=200, body=None, headers=None, elapsed_ms=10):
+    """A real requests.Response, so the assertions of core/ are tested with the type they receive."""
+    import datetime
+    import json
 
-class FakeResponse:
-    """Simulates an HTTP response without making a network request."""
+    import requests
 
-    def __init__(self, status_code, json_data=None):
-        self.status_code = status_code
-        self._json_data = json_data
-
-    def json(self):
-        return self._json_data
+    response = requests.Response()
+    response.status_code = status_code
+    response._content = b"" if body is None else json.dumps(body).encode()
+    response.headers.update({"X-GitHub-Request-Id": "ABC123"})
+    if body is not None:
+        response.headers["Content-Type"] = "application/json; charset=utf-8"
+    response.headers.update(headers or {})
+    response.elapsed = datetime.timedelta(milliseconds=elapsed_ms)
+    return response
 
 
 class FakeClient:
-    """Simulates the HTTP methods used by the framework helpers."""
-
     def __init__(self, *responses):
+        self.queue = list(responses)
         self.calls = []
-        self.responses = list(responses)
 
-    def _request(self, method, path, **kwargs):
+    def _next(self, method, path, **kwargs):
         self.calls.append((method, path, kwargs))
+        return self.queue.pop(0) if self.queue else build_response(200, [])
 
-        if self.responses:
-            return self.responses.pop(0)
+    def get(self, path, params=None):
+        return self._next("GET", path, params=params)
 
-        return FakeResponse(200, {})
+    def post(self, path, json=None):
+        return self._next("POST", path, json=json)
 
-    def get(self, path, **kwargs):
-        return self._request("GET", path, **kwargs)
+    def patch(self, path, json=None):
+        return self._next("PATCH", path, json=json)
 
-    def post(self, path, **kwargs):
-        return self._request("POST", path, **kwargs)
+    def put(self, path, json=None):
+        return self._next("PUT", path, json=json)
 
-    def patch(self, path, **kwargs):
-        return self._request("PATCH", path, **kwargs)
-
-    def put(self, path, **kwargs):
-        return self._request("PUT", path, **kwargs)
-
-    def delete(self, path, **kwargs):
-        return self._request("DELETE", path, **kwargs)
-
-
-@pytest.fixture
-def fake_client():
-    """Provides a factory for creating fake HTTP clients."""
-    return FakeClient
-
+    def delete(self, path):
+        return self._next("DELETE", path)
 
 @pytest.fixture
 def make_response():
-    """Provides a factory for creating fake HTTP responses."""
-    return FakeResponse
+    return build_response
+
+@pytest.fixture
+def fake_client():
+    return FakeClient

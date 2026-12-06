@@ -1,4 +1,4 @@
-"""Unit tests of core/dataset_loader.py"""
+"""Unit tests of core/dataset_loader.py (the data-driven tests read their cases through it)."""
 import json
 
 import pytest

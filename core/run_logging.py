@@ -6,10 +6,8 @@ so that a cleanup that fails is also visible.
 
 The line written to the log has this shape, and the log report (core/log_report.py) reads it:
 
-    RESULT PASSED | 312 ms | tests/issues/test_post.py::test_create
     RESULT PASSED | 312 ms | tests/issues/test_post.py::test_create | markers=happy_path,p1,regression,smoke
-    RESULT FAILED | 540 ms | tests/issues/test_patch.py::test_state | reason=assert 200 == 422
-    RESULT FAILED | 540 ms | tests/issues/test_patch.py::test_state | markers=negative,p2,regression | reason=assert 200 == 422
+    RESULT FAILED | 540 ms | tests/issues/test_patch.py::test_state | markers=negative,p2 | reason=assert 200 == 422
 """
 import logging
 from dataclasses import dataclass

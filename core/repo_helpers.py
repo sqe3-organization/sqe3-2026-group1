@@ -1,4 +1,3 @@
-
 """Pre and postconditions of the Repositories tests, used by the fixtures in tests/repositories/conftest.py.
 
 They replace the pre-request scripts and the "99_Teardown" folder of the Postman collection.
@@ -52,14 +51,8 @@ def delete_leftovers(client):
     It only looks at repositories owned by OWNER and whose name starts with the test prefix."""
     response = client.get(
         Endpoints.USER_REPOS,
-        params={
-            "affiliation":
-            "owner",
-            "sort":
-            "created",
-            "direction":
-            "desc",
-            "per_page": 100})
+        params={"affiliation": "owner", "sort": "created", "direction": "desc", "per_page": 100},
+    )
     if response.status_code != 200:
         logger.warning("Could not list the repositories to look for leftovers | status=%s", response.status_code)
         return
