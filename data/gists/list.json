@@ -1,0 +1,61 @@
+[
+  {
+    "id": "TC_GIST_LIST_001",
+    "title": "verify that the gists of the user can be listed and include a new gist",
+    "markers": ["smoke"],
+    "client": "github",
+    "endpoint": "GISTS",
+    "params": {"per_page": 100},
+    "needs_existing_gist": true,
+    "expected": {"min_items": 1, "max_items": 100, "contains_existing_gist": true}
+  },
+  {
+    "id": "TC_GIST_LIST_002",
+    "title": "verify that per_page limits the list to one gist",
+    "markers": ["boundary"],
+    "client": "github",
+    "endpoint": "GISTS",
+    "params": {"per_page": 1},
+    "needs_existing_gist": true,
+    "expected": {"min_items": 1, "max_items": 1}
+  },
+  {
+    "id": "TC_GIST_LIST_003",
+    "title": "verify that per_page accepts the maximum of 100 gists",
+    "markers": ["boundary"],
+    "client": "github",
+    "endpoint": "GISTS",
+    "params": {"per_page": 100},
+    "needs_existing_gist": false,
+    "expected": {"max_items": 100}
+  },
+  {
+    "id": "TC_GIST_LIST_004",
+    "title": "verify that the since filter with a future date returns an empty list",
+    "client": "github",
+    "endpoint": "GISTS",
+    "params": {"since": "2099-01-01T00:00:00Z"},
+    "needs_existing_gist": false,
+    "expected": {"max_items": 0}
+  },
+  {
+    "id": "TC_GIST_LIST_005",
+    "title": "verify that an anonymous request lists public gists",
+    "markers": ["no_token"],
+    "client": "anonymous",
+    "endpoint": "GISTS",
+    "params": {"per_page": 3},
+    "needs_existing_gist": false,
+    "expected": {"min_items": 1, "max_items": 3}
+  },
+  {
+    "id": "TC_GIST_LIST_006",
+    "title": "verify that the public gists can be listed without a token",
+    "markers": ["no_token"],
+    "client": "anonymous",
+    "endpoint": "PUBLIC_GISTS",
+    "params": {"per_page": 2},
+    "needs_existing_gist": false,
+    "expected": {"min_items": 1, "max_items": 2}
+  }
+]

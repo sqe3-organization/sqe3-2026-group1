@@ -57,15 +57,3 @@ def pytest_collection_modifyitems(config, items):
         for item in items:
             if "no_token" not in item.keywords:
                 item.add_marker(skip)
-"""Fixtures of the Search tests (tests/search/conftest.py).
-
-The Search API is read-only: no resource is created or deleted by these tests.
-All fixtures are session-scoped because a single client is enough for all tests.
-"""
-import pytest
-
-from config import settings
-
-
-# The github, anonymous and invalid_client fixtures come from the global conftest.
-# No additional fixtures are needed: Search is a read-only API.

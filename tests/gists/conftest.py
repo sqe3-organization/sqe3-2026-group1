@@ -7,12 +7,16 @@ import time
 
 import pytest
 
+from config import settings
 from core import gist_helpers
 
-PAUSE_BETWEEN_TESTS_SECONDS = 0.5
 
 def _test_case_id(request):
+    callspec = getattr(request.node, "callspec", None)
+    if callspec is not None:
+        return callspec.id.split("-")[0].lower()
     return request.node.name.split("_verify")[0].removeprefix("test_")
+
 
 @pytest.fixture(scope="session", autouse=True)
 def remove_leftover_test_gists_before_and_after_session(github):
@@ -22,9 +26,11 @@ def remove_leftover_test_gists_before_and_after_session(github):
 
 
 @pytest.fixture(autouse=True)
-def pause_between_tests():
+def pause_between_tests(request):
     yield
-    time.sleep(PAUSE_BETWEEN_TESTS_SECONDS)
+    if "github" in request.fixturenames and settings.TOKEN:
+        time.sleep(settings.GIST_PAUSE_SECONDS)
+
 
 @pytest.fixture
 def gist_ids_to_clean_up(github):
@@ -32,11 +38,24 @@ def gist_ids_to_clean_up(github):
     yield ids
     gist_helpers.cleanup_gists(github, ids)
 
+
+@pytest.fixture
+def post_gist(github, gist_ids_to_clean_up):
+    def post(payload, client=None):
+        response = gist_helpers.post_gist(client or github, payload)
+        if response.status_code == 201:
+            gist_ids_to_clean_up.append(response.json()["id"])
+        return response
+
+    return post
+
+
 @pytest.fixture
 def existing_gist(github, gist_ids_to_clean_up, request):
     gist = gist_helpers.create_gist(github, _test_case_id(request))
     gist_ids_to_clean_up.append(gist["id"])
     return gist
+
 
 @pytest.fixture
 def existing_public_gist(github, gist_ids_to_clean_up, request):

@@ -3,31 +3,26 @@
 They test the pytest_sessionfinish and pytest_terminal_summary hooks in isolation,
 using monkeypatching so no log file or GitHub call is needed.
 """
-import os
+
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 from types import SimpleNamespace
-from unittest.mock import MagicMock, call, patch
 
 import pytest
 
 pytestmark = pytest.mark.no_token
 
 
-# ---------------------------------------------------------------------------
-# Helpers to call the hook functions directly without running a full pytest session
-# ---------------------------------------------------------------------------
-
 def _import_conftest():
     """Return the top-level conftest module (already imported by pytest)."""
     import tests.conftest as conftest  # noqa: PLC0415
+
     return conftest
 
 
-# ---------------------------------------------------------------------------
-# pytest_sessionfinish — Change 2 behaviour
-# ---------------------------------------------------------------------------
-
-def test_pytest_sessionfinish_generates_report_when_not_xdist_worker(tmp_path, monkeypatch):
+def test_pytest_sessionfinish_generates_report_when_not_xdist_worker(
+    tmp_path, monkeypatch
+):
     """When PYTEST_XDIST_WORKER is not set the hook calls generate_report and save_report."""
     conftest = _import_conftest()
     fake_log = tmp_path / "test_run_20261129_000000.log"
@@ -36,16 +31,23 @@ def test_pytest_sessionfinish_generates_report_when_not_xdist_worker(tmp_path, m
     monkeypatch.delenv("PYTEST_XDIST_WORKER", raising=False)
     monkeypatch.setattr("tests.conftest._generated_report_path", None, raising=False)
 
-    with patch("tests.conftest.get_current_log_file", return_value=fake_log), \
-         patch("tests.conftest.generate_report", return_value="# report") as mock_gen, \
-         patch("tests.conftest.save_report", return_value=Path("reports/fake_report.md")) as mock_save:
+    with (
+        patch("tests.conftest.get_current_log_file", return_value=fake_log),
+        patch("tests.conftest.generate_report", return_value="# report") as mock_gen,
+        patch(
+            "tests.conftest.save_report",
+            return_value=Path("reports/fake_report.md"),
+        ) as mock_save,
+    ):
         conftest.pytest_sessionfinish(exitstatus=0)
 
     mock_gen.assert_called_once_with(fake_log)
     mock_save.assert_called_once_with("# report", fake_log)
 
 
-def test_pytest_sessionfinish_skips_report_for_xdist_workers(tmp_path, monkeypatch):
+def test_pytest_sessionfinish_skips_report_for_xdist_workers(
+    tmp_path, monkeypatch
+):
     """When PYTEST_XDIST_WORKER is set the hook returns early without generating a report."""
     conftest = _import_conftest()
     fake_log = tmp_path / "test_run_20261129_000000.log"
@@ -53,16 +55,20 @@ def test_pytest_sessionfinish_skips_report_for_xdist_workers(tmp_path, monkeypat
 
     monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw0")
 
-    with patch("tests.conftest.get_current_log_file", return_value=fake_log), \
-         patch("tests.conftest.generate_report") as mock_gen, \
-         patch("tests.conftest.save_report") as mock_save:
+    with (
+        patch("tests.conftest.get_current_log_file", return_value=fake_log),
+        patch("tests.conftest.generate_report") as mock_gen,
+        patch("tests.conftest.save_report") as mock_save,
+    ):
         conftest.pytest_sessionfinish(exitstatus=0)
 
     mock_gen.assert_not_called()
     mock_save.assert_not_called()
 
 
-def test_pytest_sessionfinish_does_not_raise_if_report_generation_fails(tmp_path, monkeypatch):
+def test_pytest_sessionfinish_does_not_raise_if_report_generation_fails(
+    tmp_path, monkeypatch
+):
     """If generate_report raises an exception the hook must not propagate it."""
     conftest = _import_conftest()
     fake_log = tmp_path / "test_run_20261129_000000.log"
@@ -70,8 +76,13 @@ def test_pytest_sessionfinish_does_not_raise_if_report_generation_fails(tmp_path
 
     monkeypatch.delenv("PYTEST_XDIST_WORKER", raising=False)
 
-    with patch("tests.conftest.get_current_log_file", return_value=fake_log), \
-         patch("tests.conftest.generate_report", side_effect=RuntimeError("disk full")):
+    with (
+        patch("tests.conftest.get_current_log_file", return_value=fake_log),
+        patch(
+            "tests.conftest.generate_report",
+            side_effect=RuntimeError("disk full"),
+        ),
+    ):
         # Must not raise — the hook swallows all exceptions
         conftest.pytest_sessionfinish(exitstatus=0)
 
@@ -82,8 +93,10 @@ def test_pytest_sessionfinish_skips_report_when_log_file_is_none(monkeypatch):
 
     monkeypatch.delenv("PYTEST_XDIST_WORKER", raising=False)
 
-    with patch("tests.conftest.get_current_log_file", return_value=None), \
-         patch("tests.conftest.save_report") as mock_save:
+    with (
+        patch("tests.conftest.get_current_log_file", return_value=None),
+        patch("tests.conftest.save_report") as mock_save,
+    ):
         conftest.pytest_sessionfinish(exitstatus=0)
 
     mock_save.assert_not_called()
@@ -91,7 +104,7 @@ def test_pytest_sessionfinish_skips_report_when_log_file_is_none(monkeypatch):
 
 def test_pytest_sessionfinish_stores_the_report_path(tmp_path, monkeypatch):
     """The hook stores the saved path in _generated_report_path for pytest_terminal_summary."""
-    import tests.conftest as conftest  # noqa: PLC0415
+    conftest = _import_conftest()
 
     fake_log = tmp_path / "test_run_20261129_000000.log"
     fake_log.write_text("", encoding="utf-8")
@@ -99,9 +112,11 @@ def test_pytest_sessionfinish_stores_the_report_path(tmp_path, monkeypatch):
 
     monkeypatch.delenv("PYTEST_XDIST_WORKER", raising=False)
 
-    with patch("tests.conftest.get_current_log_file", return_value=fake_log), \
-         patch("tests.conftest.generate_report", return_value="# report"), \
-         patch("tests.conftest.save_report", return_value=expected_path):
+    with (
+        patch("tests.conftest.get_current_log_file", return_value=fake_log),
+        patch("tests.conftest.generate_report", return_value="# report"),
+        patch("tests.conftest.save_report", return_value=expected_path),
+    ):
         conftest.pytest_sessionfinish(exitstatus=0)
 
     assert conftest._generated_report_path == expected_path
@@ -111,33 +126,50 @@ def test_pytest_sessionfinish_stores_the_report_path(tmp_path, monkeypatch):
 # pytest_terminal_summary — prints path only when report was generated
 # ---------------------------------------------------------------------------
 
-def test_pytest_terminal_summary_prints_report_path_when_it_was_generated(monkeypatch):
+
+def test_pytest_terminal_summary_prints_report_path_when_it_was_generated(
+    monkeypatch,
+):
     """When _generated_report_path is set the hook writes the path to the terminal."""
-    import tests.conftest as conftest  # noqa: PLC0415
+    conftest = _import_conftest()
 
     fake_path = Path("reports/fake_report.md")
     monkeypatch.setattr(conftest, "_generated_report_path", fake_path)
 
     terminal = MagicMock()
-    with patch("tests.conftest.get_current_log_file", return_value=Path("logs/fake.log")):
+    with patch(
+        "tests.conftest.get_current_log_file",
+        return_value=Path("logs/fake.log"),
+    ):
         conftest.pytest_terminal_summary(terminal)
 
     written_lines = [c.args[0] for c in terminal.write_line.call_args_list]
-    assert any("reports/fake_report.md" in line for line in written_lines)
+    normalized_lines = [line.replace("\\", "/") for line in written_lines]
+
+    assert any(
+        "reports/fake_report.md" in line for line in normalized_lines
+    )
 
 
-def test_pytest_terminal_summary_does_not_print_report_path_when_none(monkeypatch):
+def test_pytest_terminal_summary_does_not_print_report_path_when_none(
+    monkeypatch,
+):
     """When _generated_report_path is None the hook does not write a report line."""
-    import tests.conftest as conftest  # noqa: PLC0415
+    conftest = _import_conftest()
 
     monkeypatch.setattr(conftest, "_generated_report_path", None)
 
     terminal = MagicMock()
-    with patch("tests.conftest.get_current_log_file", return_value=Path("logs/fake.log")):
+    with patch(
+        "tests.conftest.get_current_log_file",
+        return_value=Path("logs/fake.log"),
+    ):
         conftest.pytest_terminal_summary(terminal)
 
     written_lines = [c.args[0] for c in terminal.write_line.call_args_list]
-    assert not any("Report saved" in line for line in written_lines)
+    normalized_lines = [line.replace("\\", "/") for line in written_lines]
+
+    assert not any("Report saved" in line for line in normalized_lines)
 
 
 # ---------------------------------------------------------------------------
@@ -211,4 +243,3 @@ def test_worker_or_sequential_logs_start_and_result(monkeypatch):
 
     mock_info.assert_called_once_with("START %s", nodeid)
     mock_log.assert_called_once()
-

@@ -35,12 +35,11 @@ async def test_get_returns_status_headers_and_body():
 @pytest.mark.asyncio
 async def test_4xx_does_not_raise_by_default():
     # Check 2: aiohttp does NOT raise on 4xx by default (raise_for_status is not called).
-    async with aiohttp.ClientSession() as session:
-        async with session.get(
-            f"{BASE}/repos/octocat/Hello-World/issues/999999999",
-            timeout=aiohttp.ClientTimeout(total=30),
-        ) as response:
-            body = await response.json(content_type=None)
+    async with aiohttp.ClientSession() as session, session.get(
+        f"{BASE}/repos/octocat/Hello-World/issues/999999999",
+        timeout=aiohttp.ClientTimeout(total=30),
+    ) as response:
+        body = await response.json(content_type=None)
 
     assert response.status == 404
     assert body["message"] == "Not Found"
@@ -49,13 +48,12 @@ async def test_4xx_does_not_raise_by_default():
 @pytest.mark.asyncio
 async def test_raise_for_status_raises_on_4xx():
     # Check 3: raise_for_status() converts the 404 into a ClientResponseError.
-    async with aiohttp.ClientSession() as session:
-        async with session.get(
-            f"{BASE}/repos/octocat/Hello-World/issues/999999999",
-            timeout=aiohttp.ClientTimeout(total=30),
-        ) as response:
-            with pytest.raises(aiohttp.ClientResponseError):
-                response.raise_for_status()
+    async with aiohttp.ClientSession() as session, session.get(
+        f"{BASE}/repos/octocat/Hello-World/issues/999999999",
+        timeout=aiohttp.ClientTimeout(total=30),
+    ) as response:
+        with pytest.raises(aiohttp.ClientResponseError):
+            response.raise_for_status()
 
 
 @pytest.mark.asyncio

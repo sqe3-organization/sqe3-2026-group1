@@ -5,8 +5,8 @@ httpx has an API almost identical to requests; the key differences are:
   - raise_for_status() raises httpx.HTTPStatusError instead of requests.HTTPError.
   - response.elapsed is available, same as requests.
 Public endpoints only, no token needed."""
-import pytest
 import httpx
+import pytest
 
 BASE = "https://api.github.com"
 

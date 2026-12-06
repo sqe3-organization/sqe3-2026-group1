@@ -1,0 +1,25 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = [".venv", ".venv_old", "logs", "reports"]
+
+[tool.ruff.lint]
+# E/W pycodestyle, F pyflakes (unused imports and names), I import order, B likely bugs,
+# SIM simplifications, C4 comprehensions
+select = ["E", "F", "W", "I", "B", "SIM", "C4"]
+
+[tool.ruff.lint.per-file-ignores]
+# The team convention names a test test_<tc_id>_verify_that_<sentence>, so the name of a test
+# can be longer than 120 characters. The framework code (core/, config/) keeps the limit.
+"tests/**" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["config", "core"]
+
+[tool.coverage.run]
+source = ["core", "config"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true

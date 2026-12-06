@@ -1,0 +1,50 @@
+[
+  {
+    "id": "TC_GIST_PATCH_001",
+    "title": "verify that the description of a gist can be updated",
+    "steps": [{"description": "{{gist_description}}"}]
+  },
+  {
+    "id": "TC_GIST_PATCH_002",
+    "title": "verify that the content of a file can be updated",
+    "steps": [{"files": {"hello.py": {"content": "{{file_content}}"}}}]
+  },
+  {
+    "id": "TC_GIST_PATCH_003",
+    "title": "verify that a file of a gist can be renamed",
+    "steps": [{"files": {"hello.py": {"filename": "gistsrename.txt"}}}]
+  },
+  {
+    "id": "TC_GIST_PATCH_004",
+    "title": "verify that a file can be removed from a gist",
+    "steps": [{"files": {"hello.py": null}}]
+  },
+  {
+    "id": "TC_GIST_PATCH_005",
+    "title": "verify that a renamed file can be removed from a gist",
+    "steps": [
+      {"files": {"hello.py": {"filename": "gistsrename.txt"}}},
+      {"files": {"gistsrename.txt": null}}
+    ]
+  },
+  {
+    "id": "TC_GIST_PATCH_006",
+    "title": "verify that a gist can be updated with an empty body",
+    "steps": [{}]
+  },
+  {
+    "id": "TC_GIST_PATCH_008",
+    "title": "verify that a new file can be added to a gist",
+    "steps": [{"files": {"added.txt": {"content": "{{file_content}}"}}}]
+  },
+  {
+    "id": "TC_GIST_PATCH_009",
+    "title": "verify that the description and a file can be updated in the same request",
+    "steps": [
+      {
+        "description": "{{gist_description}}",
+        "files": {"keep.txt": {"content": "{{file_content}}"}}
+      }
+    ]
+  }
+]

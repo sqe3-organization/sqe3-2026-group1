@@ -1,6 +1,7 @@
 """Values of the Postman environment "GitHub Issues - SQE3", now read from .env."""
 import os
 from urllib.parse import quote
+
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -22,6 +23,7 @@ READ_REPO = os.getenv("READ_REPO", "")
 TOKEN_REPO_ONLY = os.getenv("TOKEN_REPO_ONLY", "")  # classic token with the repo scope only
 TOKEN_NO_ADMIN = os.getenv("TOKEN_NO_ADMIN", "")  # fine-grained token without Administration
 REPO_PAUSE_SECONDS = float(os.getenv("REPO_PAUSE_SECONDS", "2"))  # pause after tests that create repositories
+GIST_PAUSE_SECONDS = float(os.getenv("GIST_PAUSE_SECONDS", "0.5"))  # pause after Gists tests that call the API
 
 # Test data that does not change between runs (collection variables in Postman)
 INVALID_TOKEN = "ghp_thisTokenIsInvalid000000000000000000"

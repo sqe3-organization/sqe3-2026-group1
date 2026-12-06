@@ -9,9 +9,8 @@ is stable and always greater than zero.
 """
 import pytest
 
-from config import settings
 from config.settings import Endpoints
-from core.assertions import assert_common, assert_error, assert_schema
+from core.assertions import assert_common, assert_schema
 from core.schemas import SEARCH_REPOSITORIES_SCHEMA
 
 

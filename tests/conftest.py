@@ -11,11 +11,11 @@ import pytest
 
 from config import settings
 from core.api_client import GitHubClient
-from core.classification import decide_markers_to_add
-from core.logger import get_current_log_file, get_file_only_logger
-from core.log_report import generate_report, save_report
-from core.request_manager import RequestManager
+from core.classification import decide_markers_to_add, requires_token
 from core.issue_helpers import cleanup_issues, close_issue, create_issue, lock_issue
+from core.log_report import generate_report, save_report
+from core.logger import get_current_log_file, get_file_only_logger
+from core.request_manager import RequestManager
 from core.run_logging import LOG_LEVEL_BY_OUTCOME, build_result_message, summarize_test_result
 
 logger = get_file_only_logger(__name__)
@@ -48,13 +48,14 @@ def classify_collected_tests(items):
 
 
 def pytest_collection_modifyitems(config, items):
-    """pytest hook: classify every test and skip the ones that need a token when GITHUB_TOKEN is empty."""
+    """pytest hook: classify every test and skip the API tests that need a token when GITHUB_TOKEN is empty."""
     classify_collected_tests(items)
     if settings.TOKEN:
         return
     skip = pytest.mark.skip(reason="GITHUB_TOKEN is empty in .env")
     for item in items:
-        if "no_token" not in item.keywords and "poc" not in str(item.fspath):
+        written_marker_names = {marker.name for marker in item.iter_markers()}
+        if requires_token(written_marker_names, item.path):
             item.add_marker(skip)
 
 

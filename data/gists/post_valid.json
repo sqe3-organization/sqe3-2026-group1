@@ -1,0 +1,69 @@
+[
+  {
+    "id": "TC_GIST_POST_001",
+    "title": "verify that a gist can be created with valid data",
+    "markers": ["smoke"],
+    "payload": {
+      "description": "{{gist_description}}",
+      "public": false,
+      "files": {"hello.py": {"content": "{{file_content}}"}}
+    }
+  },
+  {
+    "id": "TC_GIST_POST_005",
+    "title": "verify that a gist can be created with an empty filename",
+    "markers": ["boundary"],
+    "payload": {
+      "description": "{{gist_description}}",
+      "public": false,
+      "files": {"": {"content": "Testing an empty filename."}}
+    }
+  },
+  {
+    "id": "TC_GIST_POST_006",
+    "title": "verify that a gist can be created without a description",
+    "payload": {
+      "public": false,
+      "files": {"hello.txt": {"content": "Gist without description."}}
+    }
+  },
+  {
+    "id": "TC_GIST_POST_007",
+    "title": "verify that a gist is private when public is not sent",
+    "payload": {
+      "description": "{{gist_description}}",
+      "files": {"hello.txt": {"content": "Testing default visibility."}}
+    }
+  },
+  {
+    "id": "TC_GIST_POST_008",
+    "title": "verify that a gist can be created with multiple files",
+    "payload": {
+      "description": "{{gist_description}}",
+      "public": false,
+      "files": {
+        "hello.txt": {"content": "{{file_content}}"},
+        "notes.txt": {"content": "{{file_content}}"}
+      }
+    }
+  },
+  {
+    "id": "TC_GIST_POST_009",
+    "title": "verify that a public gist can be created",
+    "payload": {
+      "description": "{{gist_description}}",
+      "public": true,
+      "files": {"public.txt": {"content": "{{file_content}}"}}
+    }
+  },
+  {
+    "id": "TC_GIST_POST_010",
+    "title": "verify that a gist can be created with unicode content",
+    "markers": ["boundary"],
+    "payload": {
+      "description": "{{gist_description}}",
+      "public": false,
+      "files": {"unicode.txt": {"content": "ñ, ¿qué tal? — 日本語"}}
+    }
+  }
+]

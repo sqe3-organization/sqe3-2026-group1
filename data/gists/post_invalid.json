@@ -1,0 +1,18 @@
+[
+  {
+    "id": "TC_GIST_POST_003",
+    "title": "verify that a gist cannot be created without files",
+    "markers": ["negative"],
+    "payload": {"description": "Gist without files", "public": false},
+    "expected_status": 422,
+    "expected_text": "files"
+  },
+  {
+    "id": "TC_GIST_POST_004",
+    "title": "verify that a gist cannot be created without file content",
+    "markers": ["negative"],
+    "payload": {"description": "Gist without content", "public": false, "files": {"hello.txt": {}}},
+    "expected_status": 422,
+    "expected_text": "content"
+  }
+]

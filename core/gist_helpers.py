@@ -21,19 +21,35 @@ def build_files(*names):
     return {name: {"content": data_factory.file_content()} for name in names}
 
 
-def create_gist(client, tc_id, files=None, public=False, **extra):
-    """Creates a test Gist with two files by default.
-
-    Having two files allows a test to delete one without leaving the Gist empty.
-    """
-    payload = {
-        "description": data_factory.gist_description(tc_id),
+def build_payload(description=None, public=False, files=None, **extra):
+    return {
+        "description": description if description is not None else data_factory.gist_description("gist"),
         "public": public,
         "files": files if files is not None else build_files(MAIN_FILE, SECOND_FILE),
         **extra,
     }
 
-    response = client.post(Endpoints.GISTS, json=payload)
+
+def post_gist(client, payload):
+    return client.post(Endpoints.GISTS, json=payload)
+
+
+def patch_gist(client, gist_id, payload):
+    return client.patch(Endpoints.gist(gist_id), json=payload)
+
+
+def list_gists(client, endpoint=Endpoints.GISTS, params=None):
+    return client.get(endpoint, params=params)
+
+
+def create_gist(client, tc_id, files=None, public=False, **extra):
+    """Creates a test Gist with two files by default.
+
+    Having two files allows a test to delete one without leaving the Gist empty.
+    """
+    payload = build_payload(data_factory.gist_description(tc_id), public, files, **extra)
+
+    response = post_gist(client, payload)
 
     assert response.status_code == 201, (
         f"Could not create the test Gist: {response.status_code}"
@@ -54,12 +70,10 @@ def delete_gist(client, gist_id):
 
 def cleanup_gists(client, gist_ids):
     """Deletes the Gists created during a test.
-    A 404 response is accepted because a test may have already deleted the Gist.
-    """
+      A 404 response is accepted because a test may have already deleted the Gist. """
     for gist_id in gist_ids:
         response = delete_gist(client, gist_id)
         log_cleanup_result(logger, f"gist {gist_id}", response)
-
     gist_ids.clear()
 
 

@@ -18,6 +18,7 @@ AREA_NAMES = ("gists", "issues", "labels", "milestones", "repositories", "search
 HAPPY_PATH_MARKER = "happy_path"
 NON_HAPPY_PATH_TYPE_MARKERS = ("negative", "boundary", "e2e")
 SMOKE_MARKER = "smoke"
+NO_TOKEN_MARKER = "no_token"
 REGRESSION_MARKER = "regression"
 
 HIGH_PRIORITY_MARKER = "p1"
@@ -76,3 +77,8 @@ def decide_markers_to_add(written_marker_names, test_file_path):
     if not any(name in PRIORITY_MARKERS for name in written_marker_names):
         markers_to_add.append(decide_priority(written_marker_names, test_file_path))
     return markers_to_add
+
+def requires_token(written_marker_names, test_file_path):
+    """True for the API tests that cannot run when GITHUB_TOKEN is empty.
+    """
+    return find_area(test_file_path) is not None and NO_TOKEN_MARKER not in written_marker_names
