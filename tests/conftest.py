@@ -13,6 +13,7 @@ from core.api_client import GitHubClient
 from core.classification import decide_markers_to_add
 from core.issue_helpers import cleanup_issues, close_issue, create_issue, lock_issue
 from core.logger import get_current_log_file, get_file_only_logger
+from core.log_report import generate_report, save_report
 from core.request_manager import RequestManager
 from core.run_logging import LOG_LEVEL_BY_OUTCOME, build_result_message, summarize_test_result
 
@@ -20,6 +21,7 @@ logger = get_file_only_logger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 reports_by_test = {}  # test id -> {phase: pytest report}, until the teardown phase finishes
+_generated_report_path = None  # set by pytest_sessionfinish; read by pytest_terminal_summary
 
 
 def classify_collected_tests(items):
@@ -54,13 +56,32 @@ def pytest_sessionstart():
 
 
 def pytest_sessionfinish(exitstatus):
-    """pytest hook: last line of the log of the run."""
+    """pytest hook: last line of the log of the run. Generates the Markdown report automatically.
+
+    Only the xdist controller (or the main process when xdist is not used) generates the report.
+    Workers are identified by the PYTEST_XDIST_WORKER environment variable.
+    If report generation fails the error is logged and the exit status is never changed.
+    """
+    import os
+    global _generated_report_path
     logger.info("Test run finished | exit_status=%s", int(exitstatus))
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        return  # workers do not generate the report
+    log_file = get_current_log_file()
+    if log_file is None or not log_file.is_file():
+        return
+    try:
+        report_text = generate_report(log_file)
+        _generated_report_path = save_report(report_text, log_file)
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Report generation failed: %s", exc)
 
 
 def pytest_terminal_summary(terminalreporter):
-    """pytest hook: tells where the log of the run was written."""
+    """pytest hook: tells where the log and the report of the run were written."""
     terminalreporter.write_line(f"Log file of this run: {get_current_log_file()}")
+    if _generated_report_path is not None:
+        terminalreporter.write_line(f"Report saved in: {_generated_report_path}")
 
 
 @pytest.hookimpl(wrapper=True)
@@ -90,7 +111,8 @@ def pytest_runtest_logreport(report):
     if report.when != "teardown":
         return
     result = summarize_test_result(reports_by_test.pop(report.nodeid))
-    logger.log(LOG_LEVEL_BY_OUTCOME[result.outcome], "%s", build_result_message(report.nodeid, result))
+    markers = set(report.keywords)
+    logger.log(LOG_LEVEL_BY_OUTCOME[result.outcome], "%s", build_result_message(report.nodeid, result, markers))
 
 
 # ----------------------------------------------------------------- request manager (Singleton)
