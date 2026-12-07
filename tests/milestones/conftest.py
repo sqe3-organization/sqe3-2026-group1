@@ -7,6 +7,7 @@ from core.milestone_helpers import (
     delete_milestone,
     remove_leftover_milestones,
 )
+from core.xdist_worker import is_running_in_xdist_worker
 
 
 def _test_case_id(request):
@@ -16,6 +17,11 @@ def _test_case_id(request):
 
 @pytest.fixture(scope="session", autouse=True)
 def remove_leftover_test_milestones_before_and_after_session(github):
+    """Every xdist worker has its own session, so the sweep would delete milestones that the other workers
+    are using. Inside a worker only the fixtures of each test clean up the milestones they created."""
+    if is_running_in_xdist_worker():
+        yield
+        return
     remove_leftover_milestones(github)
     yield
     remove_leftover_milestones(github)
