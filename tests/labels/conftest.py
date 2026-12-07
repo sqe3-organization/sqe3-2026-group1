@@ -5,6 +5,7 @@ import pytest
 
 from core import data_factory
 from core.label_helpers import cleanup_labels, create_label, delete_label, remove_leftover_labels, rename_label
+from core.xdist_worker import is_running_in_xdist_worker
 
 
 @dataclass
@@ -20,6 +21,11 @@ def _test_case_id(request):
 
 @pytest.fixture(scope="session", autouse=True)
 def remove_leftover_test_labels_before_and_after_session(github):
+    """Every xdist worker has its own session, so the sweep would delete labels that the other workers
+    are using. Inside a worker only the fixtures of each test clean up the labels they created."""
+    if is_running_in_xdist_worker():
+        yield
+        return
     remove_leftover_labels(github)
     yield
     remove_leftover_labels(github)
