@@ -16,7 +16,7 @@ Parallel execution is **feasible** with `pytest-xdist` (`pytest-xdist==3.8.0`, a
 | `core/data_factory.py` | Safe | Uses UUID suffixes (`qa-pm-<tc>-<hex6>`) and Faker so resource names do not collide across workers. |
 | `core/logger.py` | Safe | Shares `TEST_RUN_ID` via environment variable so all workers append to one run log, tagging each line with `PYTEST_XDIST_WORKER` (`gw0`, `gw1`, `main`). |
 | `tests/conftest.py` | **Fixed in this branch** | `pytest_sessionfinish` already skipped report generation in workers, **but** `pytest_runtest_logstart` and `pytest_runtest_logreport` fired in both the worker and the controller, double-counting every test in the report (e.g. `274` instead of `137`). Fixed via `_is_xdist_controller` in `pytest_configure`. |
-| Session `autouse` leftover cleanups | **Unsafe by default** (`repositories` fixed in this branch) | `repositories`, `gists`, `labels`, and `milestones` define `scope="session", autouse=True` fixtures that sweep all `qa-pm-*` resources on setup and teardown. Under xdist, each worker has its own session and deletes active resources belonging to sibling workers. |
+| Session `autouse` leftover cleanups | **Unsafe by default** (`repositories`, `labels` and `milestones` fixed) | `repositories`, `gists`, `labels`, and `milestones` define `scope="session", autouse=True` fixtures that sweep all `qa-pm-*` resources on setup and teardown. Under xdist, each worker has its own session and deletes active resources belonging to sibling workers. |
 | GitHub REST API rate limits | **Constrained** | Primary limit is 5,000 req/h (authenticated), **but** anonymous calls are capped at **60 req/h per IP** and content creation (`POST /user/repos`) enforces a strict **secondary rate limit** (`HTTP 403`) that triggers faster under concurrency. |
 
 ### Distribution Modes Evaluated
@@ -91,6 +91,8 @@ Four area `conftest.py` files (`repositories`, `gists`, `labels`, `milestones`) 
 
 **Fix applied for Repositories (`tests/repositories/conftest.py`):** `leftovers_cleanup` now checks `os.environ.get("PYTEST_XDIST_WORKER")` and skips the global prefix sweep inside xdist workers, relying on per-test fixtures (`repo_names_to_clean_up`, `patch_repo`, `delete_target_repo`, `shared_public_repo`) to clean up only the repositories they own. Sequential runs keep the full pre/post sweep unchanged. In the `-n 2 --dist loadscope` run after this fix, framework errors dropped to **0**.
 
+**Fix applied for Labels and Milestones (`tests/labels/conftest.py`, `tests/milestones/conftest.py`):** `remove_leftover_test_labels_before_and_after_session` and `remove_leftover_test_milestones_before_and_after_session` use the same guard through `is_running_in_xdist_worker()` (`core/xdist_worker.py`). Inside a worker the sweep is skipped and only the fixtures of each test delete what they created; sequential runs keep the full sweep. The guard is covered by `tests/core/test_session_cleanup_guard.py`. `gists` still has the unguarded sweep.
+
 ### 4.2 Duplicate Log Entries and Double-Counted Report Totals (Framework Bug)
 Under `pytest-xdist`, `pytest_runtest_logstart` and `pytest_runtest_logreport` execute both inside the worker (`gw0`–`gw3`) and again in the controller (`main`) when the serialized `TestReport` is received. Before our fix, every test produced two `RESULT` lines, causing the Markdown report to report **460/230** (`tests/core`) and **274/137** (API suite) and duplicating every entry in `## Failures`.
 
@@ -145,12 +147,12 @@ The table below reflects real execution results from the sequential baseline (`t
    - **Mark known GitHub defect explicitly:** consider `@pytest.mark.xfail(strict=True, reason="Known GitHub API defect: returns 200 for invalid state")` on `test_tc_iss_patch_006` so CI distinguishes known upstream defects from regressions.
 
 3. **Labels Team:**
-   - **Guard session leftover cleanup for xdist:** apply the same `PYTEST_XDIST_WORKER` guard to `remove_leftover_test_labels_before_and_after_session` in `tests/labels/conftest.py` to prevent cross-worker `404` deletions (`test_tc_label_patch_001`).
+   - **Guard session leftover cleanup for xdist (done):** `remove_leftover_test_labels_before_and_after_session` skips the sweep inside xdist workers, which prevents the cross-worker `404` deletions (`test_tc_label_patch_001`).
    - **Remove hardcoded repo assumption in `test_tc_label_get_004`:** instead of asserting `len(labels) >= 12` (which breaks on freshly created test repos with 9–10 labels), seed temporary labels or assert `>= 1` and verify all created labels appear on a single page.
    - **Mark known GitHub defect:** consider `@pytest.mark.xfail` on `test_tc_label_post_002` (missing `color` returns `201`).
 
 4. **Milestones Team:**
-   - **Guard session leftover cleanup for xdist:** apply the `PYTEST_XDIST_WORKER` guard to `remove_leftover_test_milestones_before_and_after_session` in `tests/milestones/conftest.py` so workers cannot wipe `read_only_milestones` created by sibling workers (`test_tc_milestone_get_007`, `008`).
+   - **Guard session leftover cleanup for xdist (done):** `remove_leftover_test_milestones_before_and_after_session` skips the sweep inside xdist workers, so workers cannot wipe `read_only_milestones` created by sibling workers (`test_tc_milestone_get_007`, `008`).
 
 5. **Gists Team:**
    - **Guard session leftover cleanup for xdist:** apply the `PYTEST_XDIST_WORKER` guard to `remove_leftover_test_gists_before_and_after_session` in `tests/gists/conftest.py` (it passed in our runs only by timing luck, but has the exact same race condition).

@@ -1,6 +1,6 @@
-# GitHub Issues API - pytest framework (SQE3, Lab A.3)
+# GitHub Issues API - pytest framework 
 
-API tests for the **Issues** feature of the GitHub REST API, migrated from the Lab 2 Postman collection (30 test cases).
+API tests for the **Issues** feature of the GitHub REST API.
 
 | Piece | Tool |
 |---|---|
@@ -106,9 +106,11 @@ Labels and milestones are managed with the **Issues** permission of a fine-grain
 ## Run
 
 ```bash
-pytest tests/labels tests/milestones                   # the 49 test cases
+pytest tests/labels tests/milestones                   # all the Labels and Milestones tests
 pytest tests/labels                                    # only Labels
 pytest tests/milestones -m "negative or boundary"      # by type of test
+pytest tests/labels tests/milestones -m e2e            # chained flows
+pytest tests/labels tests/milestones -k openapi        # responses against the OpenAPI description
 pytest tests/poc/test_poc_labels_milestones.py         # proofs of concept
 ```
 
@@ -118,17 +120,19 @@ pytest tests/poc/test_poc_labels_milestones.py         # proofs of concept
 core/label_helpers.py        create / rename / delete / cleanup of labels
 core/milestone_helpers.py    create / delete / cleanup of milestones
 core/label_assertions.py     checks shared by the Labels tests
+core/xdist_worker.py         tells whether the code runs inside a pytest-xdist worker
 tests/labels/conftest.py     fixtures: label_names_to_clean_up, existing_label, deleted_label, renamed_label
 tests/milestones/conftest.py fixtures: milestone_numbers_to_clean_up, existing_milestone, deleted_milestone
-tests/labels/                test_labels_post, get, patch, delete, auth
-tests/milestones/            test_milestones_post, get, patch, delete, auth
+tests/labels/                test_labels_post, get, patch, delete, auth, e2e, openapi
+tests/milestones/            test_milestones_post, get, patch, delete, auth, e2e, openapi
 ```
 
 ## Notes
 
-- Every test creates its own data with the prefix `qa-pm-` and deletes it after `yield` (labels and milestones can be deleted through the API, unlike issues). A session fixture also removes any `qa-pm-` leftovers before and after the run.
+- Every test creates its own data with the prefix `qa-pm-` and deletes it after `yield` (labels and milestones can be deleted through the API, unlike issues). A session fixture also removes any `qa-pm-` leftovers before and after the run. Inside a pytest-xdist worker (`-n`) that session sweep is skipped, because every worker has its own session and would delete the data of the others; each test still cleans up what it created.
 - The read-only milestone tests share three milestones created once by the `read_only_milestones` module fixture in `test_milestones_get.py`.
 - `TC_LABEL_POST_002` fails on purpose: the endpoint accepts a label without color (201) instead of the 422 expected in Lab 1. The expected result was not changed.
+- `TC_LABEL_E2E_*` and `TC_MILESTONE_E2E_*` chain several requests (lifecycle, labels and milestones of an issue). `TC_LABEL_SCHEMA_*` and `TC_MILESTONE_SCHEMA_*` check the responses against the official OpenAPI description, like the Gists ones; a failure there is a finding to review, see [docs/schema-validation.md](docs/schema-validation.md).
 - Test cases `*_AUTH_*` and `*_PERM_*` were added after the feedback of Group 2; they are not in the Lab 1 table.
 
 ---
