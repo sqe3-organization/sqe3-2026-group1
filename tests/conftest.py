@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from config import settings
+from core import openapi_spec
 from core.api_client import GitHubClient
 from core.classification import decide_markers_to_add, requires_token
 from core.issue_helpers import cleanup_issues, close_issue, create_issue, lock_issue
@@ -191,3 +192,13 @@ def closed_issue(github, open_issue):
 def locked_issue(github, open_issue):
     lock_issue(github, open_issue["number"])
     return open_issue
+
+
+@pytest.fixture(scope="session")
+def openapi_spec_description():
+    """The official OpenAPI description of GitHub (downloaded once to .cache/). A test that uses it is
+    skipped, with the reason, when it is neither cached nor downloadable."""
+    try:
+        return openapi_spec.load_spec()
+    except openapi_spec.SpecNotAvailable as error:
+        pytest.skip(str(error))

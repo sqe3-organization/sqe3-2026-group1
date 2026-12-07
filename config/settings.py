@@ -34,6 +34,18 @@ NON_EXISTENT_GIST = "123456789abcdef123456789"
 LOCK_REASONS = ["off-topic", "too heated", "resolved", "spam"]
 TEST_REPO_PREFIX = "qa-pm-"  # cleanup deletes only repositories whose name starts with this
 
+# --- OpenAPI schema validation (core/openapi_spec.py, core/schema_validator.py) ---
+# Official description of the GitHub REST API, pinned to a commit so the results are reproducible.
+# To use a newer version, change the commit and run: python -m core.openapi_spec --update
+OPENAPI_SPEC_URL = os.getenv(
+    "OPENAPI_SPEC_URL",
+    "https://raw.githubusercontent.com/github/rest-api-description/"
+    "b92256ce46b5b43d8b43e016c9a8158167a23b0a/descriptions/api.github.com/api.github.com.json",
+)
+OPENAPI_CACHE_FILE = os.getenv("OPENAPI_CACHE_FILE", ".cache/openapi/api.github.com.json")
+# true: every response is checked against the description and the result is written to the log
+VALIDATE_SCHEMAS = os.getenv("VALIDATE_SCHEMAS", "false").lower() == "true"
+
 
 class Endpoints:
     USER = "/user"
