@@ -10,3 +10,4 @@ reports/
 .coverage.*
 coverage.xml
 htmlcov/
+.cache/

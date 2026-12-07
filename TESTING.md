@@ -139,6 +139,31 @@ API tests for the **Gists** feature, migrated from the Lab 2 Postman collection.
 
 The suite includes 21 original test cases, plus the cases added after Group 2 feedback: `TC_GIST_AUTH_001` and `TC_GIST_PATCH_006`. It also includes a second version of `TC_GIST_PATCH_004`, which repeats the rename-then-remove sequence from the Postman collection.
 
+---
+
+# Schema validation (OpenAPI)
+
+The responses can be checked against the official OpenAPI description of GitHub. It is downloaded once to `.cache/openapi/` (not committed):
+
+```bash
+pip install -r requirements.txt
+python -m core.openapi_spec --update
+pytest tests/gists/test_gists_openapi.py
+VALIDATE_SCHEMAS=true pytest tests/gists
+python -m core.schema_validator
+```
+
+On Windows PowerShell, enable automatic validation with:
+
+```powershell
+$env:VALIDATE_SCHEMAS = "true"
+pytest tests/gists
+```
+
+With `-n` (pytest-xdist), run `python -m core.openapi_spec --update` first, so the workers do not download it at the same time.
+
+See [docs/schema-validation.md](docs/schema-validation.md) for the method and its limits.
+
 ## Setup for these tests
 
 Gists belong to the user account, not to a repository, so `OWNER` and `REPO` are not used.

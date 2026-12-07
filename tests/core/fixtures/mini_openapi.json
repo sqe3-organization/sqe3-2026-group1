@@ -1,0 +1,44 @@
+{
+  "openapi": "3.0.3",
+  "info": {"title": "mini", "version": "0"},
+  "paths": {
+    "/gists": {
+      "get": {"responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {
+        "type": "array", "items": {"$ref": "#/components/schemas/gist"}}}}}}}
+    },
+    "/gists/public": {
+      "get": {"responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {
+        "type": "array", "items": {"$ref": "#/components/schemas/gist"}}}}}}}
+    },
+    "/gists/{gist_id}": {
+      "get": {"responses": {
+        "200": {"description": "ok", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/gist"}}}},
+        "304": {"description": "not modified"},
+        "404": {"$ref": "#/components/responses/not_found"}
+      }},
+      "delete": {"responses": {"204": {"description": "deleted"}}},
+      "patch": {"responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {
+        "type": "object", "properties": {"id": {"type": "string"}}}}}}}}
+    },
+    "/repos/{owner}/{repo}/labels/{name}": {
+      "get": {"responses": {"200": {"description": "ok", "content": {"application/json": {"schema": {
+        "type": "object", "properties": {"name": {"type": "string"}}}}}}}}
+    }
+  },
+  "components": {
+    "schemas": {
+      "gist": {"type": "object", "properties": {
+        "id": {"type": "string"},
+        "public": {"type": "boolean"},
+        "description": {"type": "string", "nullable": true},
+        "files": {"type": "object", "additionalProperties": {"type": "object", "properties": {
+          "filename": {"type": "string"}, "size": {"type": "integer"}}}}
+      }}
+    },
+    "responses": {
+      "not_found": {"description": "Resource not found", "content": {"application/json": {"schema": {
+        "type": "object", "properties": {"message": {"type": "string"}, "documentation_url": {"type": "string"}},
+        "required": ["message"]}}}}
+    }
+  }
+}

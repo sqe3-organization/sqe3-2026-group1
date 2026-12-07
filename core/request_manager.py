@@ -97,7 +97,16 @@ class RequestManager:
             raise
         auth_label = "token" if token else "anonymous"
         self._log_exchange(endpoint, auth_label, kwargs, response, milliseconds_since(started_at))
+        if settings.VALIDATE_SCHEMAS:
+            self._log_schema_check(response)
         return response
+
+    @staticmethod
+    def _log_schema_check(response):
+        """VALIDATE_SCHEMAS=true: one INFO line per request with the result of the OpenAPI validation.
+        It never raises: a failed validation is a finding in the log, not a failed test."""
+        from core import schema_validator
+        logger.info(schema_validator.log_line(response))
 
     @staticmethod
     def _log_exchange(endpoint, auth_label, request_kwargs, response, duration_ms):
