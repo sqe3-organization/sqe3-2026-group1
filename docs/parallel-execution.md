@@ -16,7 +16,7 @@ Parallel execution is **feasible** with `pytest-xdist` (`pytest-xdist==3.8.0`, a
 | `core/data_factory.py` | Safe | Uses UUID suffixes (`qa-pm-<tc>-<hex6>`) and Faker so resource names do not collide across workers. |
 | `core/logger.py` | Safe | Shares `TEST_RUN_ID` via environment variable so all workers append to one run log, tagging each line with `PYTEST_XDIST_WORKER` (`gw0`, `gw1`, `main`). |
 | `tests/conftest.py` | **Fixed in this branch** | `pytest_sessionfinish` already skipped report generation in workers, **but** `pytest_runtest_logstart` and `pytest_runtest_logreport` fired in both the worker and the controller, double-counting every test in the report (e.g. `274` instead of `137`). Fixed via `_is_xdist_controller` in `pytest_configure`. |
-| Session `autouse` leftover cleanups | **Unsafe by default** (`repositories`, `labels` and `milestones` fixed) | `repositories`, `gists`, `labels`, and `milestones` define `scope="session", autouse=True` fixtures that sweep all `qa-pm-*` resources on setup and teardown. Under xdist, each worker has its own session and deletes active resources belonging to sibling workers. |
+| Session `autouse` leftover cleanups | **Fixed across all areas** | `repositories`, `gists`, `labels`, and `milestones` all guard their `scope="session", autouse=True` sweeps via `is_running_in_xdist_worker()` (`core/xdist_worker.py`), covered by `tests/core/test_session_cleanup_guard.py`. |
 | GitHub REST API rate limits | **Constrained** | Primary limit is 5,000 req/h (authenticated), **but** anonymous calls are capped at **60 req/h per IP** and content creation (`POST /user/repos`) enforces a strict **secondary rate limit** (`HTTP 403`) that triggers faster under concurrency. |
 
 ### Distribution Modes Evaluated
@@ -34,6 +34,21 @@ Install dependencies (including `pytest-xdist==3.8.0`):
 ```bash
 pip install -r requirements.txt
 ```
+
+### `test:parallel` script
+
+```bash
+make test-parallel                         # 2 workers, --dist loadscope, API suite only
+make test-parallel ARGS="-m smoke"         # extra pytest arguments
+scripts/test_parallel.sh -n 4              # same thing without make
+```
+
+### Parallel Resilience Mitigations
+
+- **Unified xdist guard across all areas:** `repositories`, `labels`, `milestones`, and `gists` skip their session-wide `qa-pm-*` sweeps inside xdist workers via `is_running_in_xdist_worker()` (`core/xdist_worker.py`), leaving cleanup to per-test fixtures.
+- **Differentiated write latency threshold:** `assert_common()` keeps `MAX_RESPONSE_TIME_MS` (2000 ms) for reads and uses `MAX_WRITE_RESPONSE_TIME_MS` (5000 ms) for write methods (`POST`, `PUT`, `PATCH`, `DELETE`).
+- **Automatic rate-limit retries:** `RequestManager.send()` detects `HTTP 429` and `HTTP 403` secondary rate limits, waits for `Retry-After` (or `RATE_LIMIT_DEFAULT_WAIT_SECONDS`, capped at `RATE_LIMIT_MAX_WAIT_SECONDS`), and retries up to `RATE_LIMIT_MAX_RETRIES` times while logging a `WARNING` per retry.
+- **Lower `POST /user/repos` pressure:** non-destructive `PATCH` tests reuse `shared_patch_repo` (module scope) and `shared_public_repo` (session scope), and `test_tc_repo_post_004` is marked `@pytest.mark.no_token`.
 
 Recommended commands:
 
@@ -65,7 +80,7 @@ All live API comparisons below ran against `https://api.github.com` on the exact
 | --- | --- | --- | --- | --- | --- |
 | Sequential | `pytest tests/core` | 0.54 s | 236/236 | 236 | Fastest for tiny offline unit tests (no worker spawn overhead). |
 | Parallel (before fix) | `pytest tests/core -n 4` | 1.71 s | 230/230 | **460 (bug)** | Every test logged twice (`gwX` + `main`). |
-| Parallel (after fix) | `pytest tests/core -n 4` | 1.37 s | 236/236 | **236 (fixed)** | Exact count across `gw0`–`gw3`; worker spawn (~0.8 s) dominates sub-second unit tests. |
+| Parallel (after resilience fixes) | `pytest tests/core -n 4` | 2.26 s | 376/376 | **376 (fixed)** | Exact count across `gw0`–`gw3` including xdist guard, latency, and rate-limit retry unit tests. |
 
 ### 3.2 Live GitHub API Suite (137 authenticated tests)
 
@@ -74,6 +89,9 @@ All live API comparisons below ran against `https://api.github.com` on the exact
 | Sequential baseline | `pytest --ignore=tests/poc --ignore=tests/core -m "not no_token"` | **209.10 s** (3m 29s) | 1.00x | 115 | 11 | 11 | 137 | 0 |
 | Parallel (before fixes) | `pytest -n 4` (`--dist load`) | **76.05 s** (1m 16s) | **2.75x** (-63.6%) | 117 | 16 | 4 | **274 (bug)** | **5** (`labels`, `milestones`, `repositories`) + 3 latency spikes |
 | Parallel (after fixes) | `LOG_LEVEL=DEBUG pytest -n 2 --dist loadscope` | **115.21 s** (1m 55s) | **1.81x** (-44.9%) | 114 | 12 | 11 | **137 (fixed)** | **0** |
+| Parallel (after resilience fixes, 172 tests) | `LOG_LEVEL=DEBUG make test-parallel` | **475.99 s*** (7m 56s) | — | **155** (90.1%) | 14 | **3** | **172** | **0** |
+
+*\*Includes 3 × 20 s rate-limit retry backoffs on `POST /user/repos`; all 24/24 smoke tests passed with 0 latency failures and 0 framework errors.*
 
 > A full unfiltered sequential run of all 421 collected tests (`pytest`) was also executed (345.84 s / 5m 45s: 370 passed, 49 failed, 2 errors). Nearly all extra failures in that run were `HTTP 403` from exhausting GitHub's 60 req/h unauthenticated IP quota across `tests/poc/*`, `*_auth.py`, and `no_token` tests.
 
@@ -89,9 +107,7 @@ Four area `conftest.py` files (`repositories`, `gists`, `labels`, `milestones`) 
 - **Milestones:** `test_tc_milestone_get_007` and `test_tc_milestone_get_008` (`gw3`) failed (`AssertionError: assert {'qa-pm-milestone-open-2-...'} <= set()`) because another worker swept the repository's milestones while `gw3` was paginating over `read_only_milestones`.
 - **Repositories:** `test_tc_repo_delete_001` (`gw1`) created `qa-pm-repo-delete-030ff3` in setup, then got `HTTP 404` instead of `204` on `DELETE` because another worker's `leftovers_cleanup` deleted it first. `gw0` also logged a framework error: `Could not delete the leftover repository qa-pm-repo-e2e-001-1fae6d | status=404`.
 
-**Fix applied for Repositories (`tests/repositories/conftest.py`):** `leftovers_cleanup` now checks `os.environ.get("PYTEST_XDIST_WORKER")` and skips the global prefix sweep inside xdist workers, relying on per-test fixtures (`repo_names_to_clean_up`, `patch_repo`, `delete_target_repo`, `shared_public_repo`) to clean up only the repositories they own. Sequential runs keep the full pre/post sweep unchanged. In the `-n 2 --dist loadscope` run after this fix, framework errors dropped to **0**.
-
-**Fix applied for Labels and Milestones (`tests/labels/conftest.py`, `tests/milestones/conftest.py`):** `remove_leftover_test_labels_before_and_after_session` and `remove_leftover_test_milestones_before_and_after_session` use the same guard through `is_running_in_xdist_worker()` (`core/xdist_worker.py`). Inside a worker the sweep is skipped and only the fixtures of each test delete what they created; sequential runs keep the full sweep. The guard is covered by `tests/core/test_session_cleanup_guard.py`. `gists` still has the unguarded sweep.
+**Fix applied across all areas (`tests/repositories/conftest.py`, `tests/labels/conftest.py`, `tests/milestones/conftest.py`, `tests/gists/conftest.py`):** all four session `autouse` sweeps now use `is_running_in_xdist_worker()` (`core/xdist_worker.py`) to skip the global prefix sweep inside xdist workers while keeping full pre/post sweeps in sequential runs. All four are covered by `tests/core/test_session_cleanup_guard.py`.
 
 ### 4.2 Duplicate Log Entries and Double-Counted Report Totals (Framework Bug)
 Under `pytest-xdist`, `pytest_runtest_logstart` and `pytest_runtest_logreport` execute both inside the worker (`gw0`–`gw3`) and again in the controller (`main`) when the serialized `TestReport` is received. Before our fix, every test produced two `RESULT` lines, causing the Markdown report to report **460/230** (`tests/core`) and **274/137** (API suite) and duplicating every entry in `## Failures`.
@@ -121,17 +137,17 @@ Issues, Labels, and Milestones all operate against the same target repository (`
 
 ## 5. Per-Team Status & Improvement Suggestions (Derived from Real Runs)
 
-The table below reflects real execution results from the sequential baseline (`test_run_20261205_021835.log`), the initial `-n 4 --dist load` parallel run (`test_run_20261205_022925.log`), and the verified `-n 2 --dist loadscope` parallel run (`test_run_20261205_023644.log`, sample committed in [docs/samples/sample-parallel-test-run-report.md](samples/sample-parallel-test-run-report.md)).
+The table below reflects real execution results from the sequential baseline (`test_run_20261205_021835.log`), the initial `-n 4 --dist load` parallel run (`test_run_20261205_022925.log`), the verified `-n 2 --dist loadscope` run (`test_run_20261205_023644.log`), and the latest `LOG_LEVEL=DEBUG make test-parallel` run after resilience fixes (`test_run_20261211_004336.log`, committed in [docs/samples/sample-parallel-test-run-report.md](samples/sample-parallel-test-run-report.md)).
 
-| Team / Area | Tests (filtered) | Sequential (137) | Parallel `-n 4` (`load`) | Parallel `-n 2` (`loadscope`, fixed) | Current Status |
-| --- | --- | --- | --- | --- | --- |
-| **Core (unit)** | 236 (offline) | 236P / 0F / 0E | 230P* / 0F / 0E | 236P / 0F / 0E | **Healthy.** 100% pass; xdist log/report duplication fixed. |
-| **Gists** | 22 | 22P / 0F / 0E | 22P / 0F / 0E | 22P / 0F / 0E | **Healthy**, but session cleanup has latent xdist race risk. |
-| **Milestones** | 27 | 27P / 0F / 0E | 25P / 2F / 0E | 27P / 0F / 0E | **Healthy sequentially & with `loadscope`**; collides under `-n 4 --dist load`. |
-| **Search** | 20 | 20P / 0F / 0E | 20P / 0F / 0E | 20P / 0F / 0E | **Healthy**, but bypasses `RequestManager` and has duplicate files. |
-| **Issues** | 24 | 22P / 2F / 0E | 22P / 2F / 0E | 22P / 2F / 0E | **2 persistent failures** (1 known API defect + 1 token scope conflict). |
-| **Labels** | 18 | 16P / 2F / 0E | 15P / 3F / 0E | 16P / 2F / 0E | **2 persistent failures** (1 known API defect + 1 hardcoded repo label count) + xdist cleanup collision under `load`. |
-| **Repositories** | 26 | 8P / 7F / 11E | 13P / 9F / 4E | 7P / 8F / 11E | **Blocked by GitHub secondary rate limit** (`403` on `POST /user/repos`); xdist cleanup race fixed in this branch. |
+| Team / Area | Tests (latest) | Parallel `-n 2` (before resilience) | Parallel `make test-parallel` (latest) | Current Status |
+| --- | --- | --- | --- | --- |
+| **Core (unit)** | 376 (offline) | 236P / 0F / 0E | **376P / 0F / 0E** | **Healthy.** 100% pass sequentially and with `-n 4`. |
+| **Gists** | 35 | 22P / 0F / 0E | **35P / 0F / 0E** | **Healthy.** Session cleanup guarded with `is_running_in_xdist_worker()`. |
+| **Milestones** | 33 | 27P / 0F / 0E | **32P / 1F / 0E** | **Healthy.** Session cleanup guarded; single failure (`perm_001`) was anonymous 60 req/h IP quota. |
+| **Search** | 22 | 20P / 0F / 0E | **22P / 0F / 0E** | **Healthy.** 100% pass. |
+| **Issues** | 29 | 22P / 2F / 0E | **27P / 2F / 0E** | **2 persistent failures** (1 known API defect + 1 token scope conflict). |
+| **Labels** | 24 | 16P / 2F / 0E | **21P / 3F / 0E** | **Session cleanup guarded**; 2 persistent failures + 1 anonymous IP quota (`perm_001`). |
+| **Repositories** | 29 | 7P / 8F / 11E | **18P / 8F / 3E** | **Improved from 11E to 3E**; 0 latency failures, 24/24 smoke pass, remaining 3E/3F from sustained `POST /user/repos` secondary rate limit. |
 
 *\*The pre-fix `-n 4` unit run executed 230 tests before the 6 new unit tests in this branch were added.*
 
@@ -155,7 +171,7 @@ The table below reflects real execution results from the sequential baseline (`t
    - **Guard session leftover cleanup for xdist (done):** `remove_leftover_test_milestones_before_and_after_session` skips the sweep inside xdist workers, so workers cannot wipe `read_only_milestones` created by sibling workers (`test_tc_milestone_get_007`, `008`).
 
 5. **Gists Team:**
-   - **Guard session leftover cleanup for xdist:** apply the `PYTEST_XDIST_WORKER` guard to `remove_leftover_test_gists_before_and_after_session` in `tests/gists/conftest.py` (it passed in our runs only by timing luck, but has the exact same race condition).
+   - **Guard session leftover cleanup for xdist (done):** `remove_leftover_test_gists_before_and_after_session` now skips the sweep inside xdist workers via `is_running_in_xdist_worker()`.
 
 6. **Search Team:**
    - **Migrate to `RequestManager` / `GitHubClient`:** `tests/search/conftest.py` creates standalone `requests.Session()` instances (`search_client`, `anonymous_client`), bypassing `RequestManager`. As a result, none of Search's HTTP calls appear in the framework log or in the report's `Slowest requests` table (0 of 293 logged requests came from Search).
