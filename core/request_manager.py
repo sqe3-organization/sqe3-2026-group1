@@ -88,8 +88,8 @@ class RequestManager:
         endpoint = f"{method} {path}"
         started_at = time.perf_counter()
         try:
-            response = self.session.request(
-                method, f"{self.base_url}{path}", headers=request_headers, **kwargs
+            response = self._send_with_rate_limit_retries(
+                method, path, request_headers, kwargs, endpoint
             )
         except requests.RequestException as error:
             duration_ms = milliseconds_since(started_at)
@@ -99,6 +99,47 @@ class RequestManager:
         self._log_exchange(endpoint, auth_label, kwargs, response, milliseconds_since(started_at))
         if settings.VALIDATE_SCHEMAS:
             self._log_schema_check(response)
+        return response
+
+    @staticmethod
+    def is_rate_limited(response):
+        """True for HTTP 429, or a 403 that GitHub sends because of a (secondary) rate limit."""
+        if response.status_code == 429:
+            return True
+        if response.status_code != 403:
+            return False
+        return "rate limit" in response.text.lower() or "retry-after" in response.headers
+
+    @staticmethod
+    def seconds_to_wait(response):
+        """Retry-After when GitHub sends it, otherwise the default wait; never more than the max."""
+        try:
+            wait_seconds = float(
+                response.headers.get("Retry-After", settings.RATE_LIMIT_DEFAULT_WAIT_SECONDS)
+            )
+        except ValueError:
+            wait_seconds = settings.RATE_LIMIT_DEFAULT_WAIT_SECONDS
+        return min(wait_seconds, settings.RATE_LIMIT_MAX_WAIT_SECONDS)
+
+    def _send_with_rate_limit_retries(self, method, path, request_headers, kwargs, endpoint):
+        """Sends the request; if GitHub answers with a rate limit, waits and retries.
+        A rate-limited request was rejected before it took effect, so repeating it is safe."""
+        url = f"{self.base_url}{path}"
+        response = self.session.request(method, url, headers=request_headers, **kwargs)
+        for attempt in range(1, settings.RATE_LIMIT_MAX_RETRIES + 1):
+            if not self.is_rate_limited(response):
+                break
+            wait_seconds = self.seconds_to_wait(response)
+            logger.warning(
+                "%s hit a rate limit (%s) | retry %d/%d in %.0f s",
+                endpoint,
+                response.status_code,
+                attempt,
+                settings.RATE_LIMIT_MAX_RETRIES,
+                wait_seconds,
+            )
+            time.sleep(wait_seconds)
+            response = self.session.request(method, url, headers=request_headers, **kwargs)
         return response
 
     @staticmethod

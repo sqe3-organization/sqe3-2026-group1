@@ -1,7 +1,5 @@
 """Fixtures of the Repositories tests (tests/repositories/conftest.py).
 """
-import os
-
 import pytest
 
 from config import settings
@@ -9,6 +7,7 @@ from config.settings import Endpoints
 from core import data_factory
 from core.api_client import GitHubClient
 from core.repo_helpers import cleanup_repos, create_repo, delete_leftovers, pause
+from core.xdist_worker import is_running_in_xdist_worker
 
 
 # ----------------------------------------------------------------- clients (session scope)
@@ -51,7 +50,7 @@ def leftovers_cleanup(github):
     first), so it tears down AFTER shared_public_repo. By the time delete_leftovers runs at
     session end, shared_public_repo has already been deleted and will not appear in the listing.
     """
-    if os.environ.get("PYTEST_XDIST_WORKER"):
+    if is_running_in_xdist_worker():
         yield
         return
     if settings.TOKEN:
@@ -89,6 +88,21 @@ def shared_public_repo(github):
     """
     name = data_factory.repo_name("TC_REPO_SHARED_PUB")
     create_repo(github, name, description="API test repo - public", private=False)
+    yield name
+    cleanup_repos(github, [name])
+    pause()
+
+
+# ----------------------------------------------------------------- module-scoped PATCH repository (non-destructive)
+@pytest.fixture(scope="module")
+def shared_patch_repo(github):
+    """Public repository shared by non-destructive PATCH tests (description updates).
+
+    Reusing one repository across description-only PATCH tests avoids creating a new repository per
+    test and significantly reduces pressure on GitHub's POST /user/repos secondary rate limit.
+    """
+    name = data_factory.repo_name("TC_REPO_PATCH_SHARED")
+    create_repo(github, name, private=False)
     yield name
     cleanup_repos(github, [name])
     pause()

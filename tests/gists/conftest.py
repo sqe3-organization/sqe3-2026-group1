@@ -9,6 +9,7 @@ import pytest
 
 from config import settings
 from core import gist_helpers
+from core.xdist_worker import is_running_in_xdist_worker
 
 
 def _test_case_id(request):
@@ -20,6 +21,11 @@ def _test_case_id(request):
 
 @pytest.fixture(scope="session", autouse=True)
 def remove_leftover_test_gists_before_and_after_session(github):
+    """Every xdist worker has its own session, so the sweep would delete Gists that the other workers
+    are using. Inside a worker only the fixtures of each test clean up the Gists they created."""
+    if is_running_in_xdist_worker():
+        yield
+        return
     gist_helpers.remove_leftover_gists(github)
     yield
     gist_helpers.remove_leftover_gists(github)
