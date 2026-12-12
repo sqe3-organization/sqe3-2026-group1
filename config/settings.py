@@ -14,6 +14,13 @@ REPO = os.getenv("REPO", "sqe3-issues-test")
 PUBLIC_OWNER = os.getenv("PUBLIC_OWNER", "octocat")
 PUBLIC_REPO = os.getenv("PUBLIC_REPO", "Hello-World")
 MAX_RESPONSE_TIME_MS = int(os.getenv("MAX_RESPONSE_TIME_MS", "2000"))
+# Write requests (POST/PUT/PATCH/DELETE) create or change data on GitHub and are legitimately slower,
+# especially in parallel runs, so they get their own higher threshold.
+MAX_WRITE_RESPONSE_TIME_MS = int(os.getenv("MAX_WRITE_RESPONSE_TIME_MS", "5000"))
+# Retries when GitHub rejects a request with a rate limit (HTTP 429 or 403 secondary rate limit)
+RATE_LIMIT_MAX_RETRIES = int(os.getenv("RATE_LIMIT_MAX_RETRIES", "3"))
+RATE_LIMIT_DEFAULT_WAIT_SECONDS = float(os.getenv("RATE_LIMIT_DEFAULT_WAIT_SECONDS", "20"))
+RATE_LIMIT_MAX_WAIT_SECONDS = float(os.getenv("RATE_LIMIT_MAX_WAIT_SECONDS", "60"))
 REQUEST_TIMEOUT = float(os.getenv("REQUEST_TIMEOUT", "30"))  # seconds, used by the RequestManager
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 LOG_DIRECTORY = os.getenv("LOG_DIRECTORY", "logs")

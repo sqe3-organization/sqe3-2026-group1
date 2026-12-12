@@ -1,0 +1,13 @@
+PYTHON ?= $(shell [ -x .venv/bin/python ] && echo .venv/bin/python || echo python3)
+
+.PHONY: test test-parallel test-unit
+
+test:
+	$(PYTHON) -m pytest
+
+# test:parallel - authenticated API suite, 2 workers grouped by module (see docs/parallel-execution.md)
+test-parallel:
+	bash scripts/test_parallel.sh $(ARGS)
+
+test-unit:
+	$(PYTHON) -m pytest tests/core -n 4

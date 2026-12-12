@@ -1,9 +1,9 @@
 """PATCH /repos/{owner}/{repo} (folder 03_PATCH_Update_Repo of the Postman collection).
 
 PATCH_005 targets a non-existent repository and needs no precondition.
-
-PATCH_001 through PATCH_004, PATCH_006 and PATCH_007 each receive a fresh repository
-through the patch_repo fixture (function scope). Each test is fully independent.
+PATCH_001 through PATCH_003 share shared_patch_repo (module scope) to avoid extra POST /user/repos calls.
+PATCH_006 and PATCH_007 (negative, non-mutating) reuse shared_public_repo (session scope).
+PATCH_004 renames the repository, so it uses a dedicated patch_repo fixture (function scope).
 """
 import time
 
@@ -17,8 +17,8 @@ from core.schemas import ERROR_SCHEMA, REPO_SCHEMA
 
 
 # ----------------------------------------------------------------- PATCH_001: update description only
-def test_tc_repo_patch_001_verify_that_only_the_description_changes_when_patching_description(github, patch_repo):
-    name = patch_repo["name"]
+def test_tc_repo_patch_001_verify_that_only_the_description_changes_when_patching_description(github, shared_patch_repo):
+    name = shared_patch_repo
     response = github.patch(Endpoints.repository(name), json={"description": "Updated description via API"})
 
     assert response.status_code == 200
@@ -31,8 +31,8 @@ def test_tc_repo_patch_001_verify_that_only_the_description_changes_when_patchin
 
 
 # ----------------------------------------------------------------- PATCH_002: updated_at advances after PATCH
-def test_tc_repo_patch_002_verify_that_updated_at_advances_after_a_patch(github, patch_repo):
-    name = patch_repo["name"]
+def test_tc_repo_patch_002_verify_that_updated_at_advances_after_a_patch(github, shared_patch_repo):
+    name = shared_patch_repo
 
     # GET the baseline updated_at before modifying the repository.
     get_response = github.get(Endpoints.repository(name))
@@ -59,8 +59,8 @@ def test_tc_repo_patch_002_verify_that_updated_at_advances_after_a_patch(github,
 
 
 # ----------------------------------------------------------------- PATCH_003: description persists after a GET
-def test_tc_repo_patch_003_verify_that_the_description_persists_after_a_get(github, patch_repo):
-    name = patch_repo["name"]
+def test_tc_repo_patch_003_verify_that_the_description_persists_after_a_get(github, shared_patch_repo):
+    name = shared_patch_repo
     response = github.patch(
         Endpoints.repository(name),
         json={"description": "Persisted via PATCH and GET"},
@@ -106,10 +106,10 @@ def test_tc_repo_patch_005_verify_that_patching_a_non_existent_repo_returns_404(
 
 # ----------------------------------------------------------------- PATCH_006: 403 without admin permission
 @pytest.mark.negative
-def test_tc_repo_patch_006_verify_that_patch_with_a_token_without_admin_permission_returns_403(no_admin_client, patch_repo):
-    # patch_repo is created with github (which has admin access).
+def test_tc_repo_patch_006_verify_that_patch_with_a_token_without_admin_permission_returns_403(no_admin_client, shared_public_repo):
+    # shared_public_repo is created with github (which has admin access).
     # The PATCH is sent with no_admin_client (tokenNoAdmin), which lacks Administration write permission.
-    name = patch_repo["name"]
+    name = shared_public_repo
     response = no_admin_client.patch(
         Endpoints.repository(name),
         json={"description": "Should not be updated - no admin permission"},
@@ -123,8 +123,8 @@ def test_tc_repo_patch_006_verify_that_patch_with_a_token_without_admin_permissi
 
 # ----------------------------------------------------------------- PATCH_007: invalid visibility is rejected (known discrepancy)
 @pytest.mark.negative
-def test_tc_repo_patch_007_verify_that_an_invalid_visibility_is_rejected_and_the_repo_is_not_changed(github, patch_repo):
-    name = patch_repo["name"]
+def test_tc_repo_patch_007_verify_that_an_invalid_visibility_is_rejected_and_the_repo_is_not_changed(github, shared_public_repo):
+    name = shared_public_repo
 
     # Step 1: execute PATCH with an invalid visibility value.
     patch_response = github.patch(Endpoints.repository(name), json={"visibility": "secret"})

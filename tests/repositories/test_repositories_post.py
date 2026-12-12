@@ -74,6 +74,7 @@ def test_tc_repo_post_003_verify_that_the_created_repo_is_immediately_reachable_
 
 # ----------------------------------------------------------------- POST_004: 401 without token
 @pytest.mark.negative
+@pytest.mark.no_token
 def test_tc_repo_post_004_verify_that_the_api_does_not_create_a_repo_without_a_token(anonymous, github, repo_names_to_clean_up):
     name = data_factory.repo_name("TC_REPO_POST_004")
     repo_names_to_clean_up.append(name)  # in case the API creates it by mistake

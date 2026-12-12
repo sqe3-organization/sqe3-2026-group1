@@ -8,13 +8,22 @@ from config import settings
 from core.schemas import ERROR_SCHEMA
 
 NO_CONTENT_STATUS_CODE = 204
+WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
+
+
+def max_response_time_ms(response):
+    """Write requests have a higher threshold than reads (see settings.MAX_WRITE_RESPONSE_TIME_MS)."""
+    method = getattr(getattr(response, "request", None), "method", None)
+    if isinstance(method, str) and method.upper() in WRITE_METHODS:
+        return settings.MAX_WRITE_RESPONSE_TIME_MS
+    return settings.MAX_RESPONSE_TIME_MS
 
 
 def assert_common(response):
     """Checks every response must pass: response time, Content-Type and request id header.
     The three checks are soft: when more than one fails, the test reports all of them."""
     elapsed_ms = response.elapsed.total_seconds() * 1000
-    check.less(elapsed_ms, settings.MAX_RESPONSE_TIME_MS, f"response took {elapsed_ms:.0f} ms")
+    check.less(elapsed_ms, max_response_time_ms(response), f"response took {elapsed_ms:.0f} ms")
     if response.status_code != NO_CONTENT_STATUS_CODE:
         content_type = response.headers.get("Content-Type", "")
         check.is_in("application/json", content_type, f"Content-Type is '{content_type}', not JSON")

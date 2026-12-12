@@ -4,7 +4,6 @@ Code before `yield` is the setup (precondition), code after `yield` is the teard
 The scope decides how often it runs: "function" (every test), "module" (once per file),
 "session" (once per run). This replaces Postman's pre-request scripts and the Teardown folder.
 """
-import os
 from pathlib import Path
 
 import pytest
@@ -18,6 +17,7 @@ from core.log_report import generate_report, save_report
 from core.logger import get_current_log_file, get_file_only_logger
 from core.request_manager import RequestManager
 from core.run_logging import LOG_LEVEL_BY_OUTCOME, build_result_message, summarize_test_result
+from core.xdist_worker import is_running_in_xdist_worker
 
 logger = get_file_only_logger(__name__)
 
@@ -37,7 +37,7 @@ def pytest_configure(config):
     """
     global _is_xdist_controller
     numprocesses = getattr(config.option, "numprocesses", None)
-    _is_xdist_controller = bool(numprocesses) and not os.environ.get("PYTEST_XDIST_WORKER")
+    _is_xdist_controller = bool(numprocesses) and not is_running_in_xdist_worker()
 
 
 def classify_collected_tests(items):
@@ -81,7 +81,7 @@ def pytest_sessionfinish(exitstatus):
     """
     global _generated_report_path
     logger.info("Test run finished | exit_status=%s", int(exitstatus))
-    if os.environ.get("PYTEST_XDIST_WORKER"):
+    if is_running_in_xdist_worker():
         return  # workers do not generate the report
     log_file = get_current_log_file()
     if log_file is None or not log_file.is_file():
