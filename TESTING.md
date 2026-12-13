@@ -51,6 +51,10 @@ pytest -m regression --maxfail=5         # stop after five failed tests
 
 With `-n` (pytest-xdist) the tests already running in other workers still finish. More in [docs/fail-fast-and-soft-assertions.md](docs/fail-fast-and-soft-assertions.md).
 
+### CI and CT
+
+Every pull request runs `ruff check .`, the collection of all the tests and `pytest tests/core -n 4` (CI). After the merge, every weekday and on demand, the API tests run against GitHub with the repository secret `TEST_GITHUB_TOKEN` (CT), and the reports are kept as artifacts. See [docs/continuous-integration.md](docs/continuous-integration.md).
+
 ## Logs and report
 
 Every run writes a log file in `logs/` (console and file, level set by `LOG_LEVEL` in `.env`). A report can be generated from it:

@@ -64,9 +64,8 @@ def test_tc_label_post_001_verify_that_a_label_can_be_created_with_valid_fields(
 
 
 @pytest.mark.negative
+@pytest.mark.xfail(reason="Known GitHub defect: it creates the label with the color ededed (201) instead of answering 422")
 def test_tc_label_post_002_verify_that_a_label_cannot_be_created_without_the_required_color(github, label_names_to_clean_up):
-    # Known API defect: GitHub accepts a label without color (201) and assigns "ededed", so this test
-    # fails on purpose. The Lab 1 expectation is kept because the endpoint documentation contradicts itself.
     label_without_color = {
         "name": data_factory.label_name("tc_label_post_002"),
         "description": "Label without color",

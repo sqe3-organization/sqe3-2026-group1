@@ -235,7 +235,10 @@ def render_operations(result, operations=CATALOG):
 def render_extra_findings(result):
     lines = ["## Other findings"]
     if result.undocumented_statuses:
-        rows = [[f"`{key}`", ", ".join(map(str, sorted(codes)))] for key, codes in sorted(result.undocumented_statuses.items())]
+        rows = [
+            [f"`{key}`", ", ".join(map(str, sorted(codes)))]
+            for key, codes in sorted(result.undocumented_statuses.items())
+        ]
         lines.append("Status codes returned by GitHub that the documentation of the operation does not list "
                      "(they are not counted in the metric):\n\n" + render_table(["Operation", "Codes"], rows))
     if result.requests_out_of_catalog:

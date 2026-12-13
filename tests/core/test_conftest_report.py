@@ -5,8 +5,8 @@ using monkeypatching so no log file or GitHub call is needed.
 """
 
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 import pytest
 

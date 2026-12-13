@@ -12,9 +12,10 @@ The goal is to verify the logging and the control‑flow of the helper:
    are recorded.
 """
 
-import pytest
 from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from config import settings
 from core.logger import configure_logging, shutdown_logging
@@ -142,6 +143,7 @@ def test_is_test_repo_false_for_wrong_prefix():
 def test_leftovers_cleanup_skips_in_xdist_worker(monkeypatch):
     """Inside an xdist worker, leftovers_cleanup must not sweep sibling workers' active repos."""
     from unittest.mock import patch
+
     import tests.repositories.conftest as repo_conftest
 
     monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw0")
@@ -159,6 +161,7 @@ def test_leftovers_cleanup_skips_in_xdist_worker(monkeypatch):
 def test_leftovers_cleanup_runs_before_and_after_in_sequential_mode(monkeypatch):
     """Outside xdist workers, leftovers_cleanup runs delete_leftovers at setup and teardown."""
     from unittest.mock import patch
+
     import tests.repositories.conftest as repo_conftest
 
     monkeypatch.delenv("PYTEST_XDIST_WORKER", raising=False)
