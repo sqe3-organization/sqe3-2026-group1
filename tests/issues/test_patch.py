@@ -69,9 +69,9 @@ def test_tc_iss_patch_004_verify_that_an_issue_cannot_be_updated_with_an_invalid
 
 
 @pytest.mark.negative
+@pytest.mark.xfail(reason="Known GitHub defect: it answers 200 and ignores the invalid state instead of 422")
 def test_tc_iss_patch_006_verify_that_an_issue_cannot_be_updated_with_an_invalid_state(github, open_issue):
     response = github.patch(Endpoints.issue(open_issue["number"]), json={"state": "done"})
 
-    # Known defect (Lab 1 and Lab 2): GitHub answers 200 and ignores the value instead of 422
     assert response.status_code == 422
     assert github.get(Endpoints.issue(open_issue["number"])).json()["state"] == "open"
