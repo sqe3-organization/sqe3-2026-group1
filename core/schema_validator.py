@@ -28,7 +28,7 @@ SPEC_URI = "urn:github-openapi"
 MAX_MESSAGE_CHARACTERS = 120
 LOG_LINE_PATTERN = re.compile(r"SCHEMA (?P<result>OK|MISMATCH|SKIPPED) \| (?P<operation>\S+ \S+) \| (?P<status>\d+)")
 
-_registries = {} 
+_registries = {}
 
 
 def _registry(spec):
@@ -61,7 +61,7 @@ def check_openapi(response, spec=None):
     if pointer == openapi_spec.UNDOCUMENTED:
         return [f"status {response.status_code} is not documented for {method.upper()} {template}"]
     if pointer is None:
-        return [] 
+        return []
 
     try:
         body = response.json()
@@ -87,7 +87,7 @@ def log_line(response, spec=None):
         method = response.request.method.upper()
         template = openapi_spec.find_path_template(spec, path) or path
         mismatches = check_openapi(response, spec)
-    except Exception as error: 
+    except Exception as error:
         return f"SCHEMA SKIPPED | {response.request.method} {response.request.url} | {response.status_code} | {error}"
     result = "OK" if not mismatches else "MISMATCH"
     detail = "" if not mismatches else f" | {len(mismatches)} mismatch(es): {mismatches[0]}"

@@ -25,8 +25,8 @@ JSON_MEDIA_TYPE = "application/json"
 
 UNDOCUMENTED = "undocumented"
 
-_loaded = {} 
-_index = {}  
+_loaded = {}
+_index = {}
 
 
 class SpecNotAvailable(Exception):
@@ -39,15 +39,15 @@ def cache_path(path=None):
 
 def download_spec(url=None, destination=None):
     """Downloads the specification and validates its JSON content before replacing the cache file.
-    
+
     The content is written to a temporary file first, preserving the existing cache
     if the download or JSON validation fails. Returns the cache file path."""
     url = url or settings.OPENAPI_SPEC_URL
     destination = cache_path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response: 
+    with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response:
         content = response.read()
-    json.loads(content) 
+    json.loads(content)
     handle, temporary_name = tempfile.mkstemp(dir=destination.parent, suffix=".tmp")
     with os.fdopen(handle, "wb") as temporary_file:
         temporary_file.write(content)
@@ -66,7 +66,7 @@ def load_spec(path=None, download_if_missing=True):
                 raise SpecNotAvailable(f"{file_path} does not exist. Run: python -m core.openapi_spec --update")
             try:
                 download_spec(destination=file_path)
-            except OSError as error: 
+            except OSError as error:
                 raise SpecNotAvailable(
                     f"OpenAPI description not available ({error}). "
                     "Run: python -m core.openapi_spec --update"
@@ -119,7 +119,7 @@ def response_schema_pointer(spec, template, method, status):
     if response is None:
         return UNDOCUMENTED
     parts = ["paths", template, method.lower(), "responses", str(status)]
-    if "$ref" in response:  
+    if "$ref" in response:
         parts = response["$ref"].removeprefix("#/").split("/")
         node = spec
         for part in parts:
