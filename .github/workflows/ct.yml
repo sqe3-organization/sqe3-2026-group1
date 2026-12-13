@@ -55,6 +55,8 @@ jobs:
       - name: Run the API tests in parallel
         env:
           GITHUB_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
+          OWNER: ${{ vars.TEST_OWNER || 'lucasgabrieldls' }}
+          REPO: ${{ vars.TEST_REPO || 'sqe3-issues-test' }}
           LOG_LEVEL: DEBUG
           MARKER_EXPRESSION: ${{ inputs.marker_expression || env.DEFAULT_MARKER_EXPRESSION }}
         run: >

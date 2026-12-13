@@ -34,8 +34,9 @@ The token is stored once as a repository secret. It is never written in the repo
 
 1. Repository, Settings, Secrets and variables, Actions, New repository secret.
 2. Name `TEST_GITHUB_TOKEN`, value: the token of the test repository (the same as `GITHUB_TOKEN` in `.env`).
+3. Settings, Secrets and variables, Actions, Variables: create TEST_OWNER and TEST_REPO with the owner and the name of the test repository (the same as OWNER and REPO in .env). If they do not exist, the defaults of config/settings.py are used. The token must be a classic token with the repo and gist scopes, because a fine-grained token cannot create Gists, and it must have write access to that repository.
 
-The automatic `GITHUB_TOKEN` of Actions is not used: it only has access to this repository and the tests use another one. Without the secret the run fails in its first step with a message that says what to create.
+The token belongs to one account. If it is revoked or it expires, the CT fails for everyone, so write here who maintains it and when it expires.
 
 The tests of Repositories need `READ_REPO`, `TOKEN_REPO_ONLY` and `TOKEN_NO_ADMIN`. They are not configured in CT, so those tests are skipped with their reason. To run them, add them as secrets and pass them in the `env` of the step "Run the API tests in parallel".
 
