@@ -1,6 +1,6 @@
 PYTHON ?= $(shell [ -x .venv/bin/python ] && echo .venv/bin/python || echo python3)
 
-.PHONY: test test-parallel test-unit
+.PHONY: test test-parallel test-unit test-performance performance-ui
 
 test:
 	$(PYTHON) -m pytest
@@ -11,3 +11,9 @@ test-parallel:
 
 test-unit:
 	$(PYTHON) -m pytest tests/core -n 4
+
+test-performance:
+	$(PYTHON) -m pytest -m performance tests/performance
+
+performance-ui:
+	PYTHONPATH=. $(PYTHON) -m locust -f performance/locustfile.py

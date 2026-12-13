@@ -11,6 +11,7 @@ API tests for the **Issues** feature of the GitHub REST API.
 | Test data | Faker |
 | Config / secrets | python-dotenv (`.env`) |
 | Reports | pytest-html, JUnit XML |
+| Load tests (optional) | Locust, started by pytest |
 
 ## Setup
 
@@ -35,6 +36,8 @@ pytest -m "p1 or p2"                     # by priority (p1 high, p2 medium, p3 l
 pytest -m "negative or boundary"         # by type of test
 pytest -m "labels and p1"                # by area and priority
 pytest --html=reports/report.html --self-contained-html --junitxml=reports/junit.xml
+pip install -r requirements-performance.txt   # Locust, only for the performance tests
+make test-performance                    # load profiles with thresholds, see docs/performance-testing.md
 ```
 
 ### Fail-fast
