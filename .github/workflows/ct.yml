@@ -1,0 +1,75 @@
+name: CT
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+  schedule:
+    - cron: "0 9 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      marker_expression:
+        description: "pytest -m expression, for example smoke or p1 or p2"
+        required: true
+        default: "p1 or p2"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: continuous-testing
+  cancel-in-progress: false
+
+env:
+  DEFAULT_MARKER_EXPRESSION: "p1 or p2"
+
+jobs:
+  api-tests-against-github:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install the dependencies
+        run: pip install -r requirements.txt
+
+      - name: Fail when the test token is not configured
+        env:
+          TEST_GITHUB_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
+        run: |
+          if [ -z "$TEST_GITHUB_TOKEN" ]; then
+            echo "::error::Create the repository secret TEST_GITHUB_TOKEN with the token of the test repository"
+            exit 1
+          fi
+
+      - name: Run the API tests in parallel
+        env:
+          GITHUB_TOKEN: ${{ secrets.TEST_GITHUB_TOKEN }}
+          LOG_LEVEL: DEBUG
+          MARKER_EXPRESSION: ${{ inputs.marker_expression || env.DEFAULT_MARKER_EXPRESSION }}
+        run: >
+          bash scripts/test_parallel.sh
+          -m "($MARKER_EXPRESSION) and not no_token"
+          --html=reports/ct-report.html --self-contained-html
+          --junitxml=reports/junit.xml
+
+      - name: Keep the reports and logs of the run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ct-results-${{ github.run_number }}
+          path: |
+            reports/
+            logs/
+          if-no-files-found: warn
+          retention-days: 30
