@@ -58,12 +58,17 @@ Two additional findings are also reported as mismatches:
 
 ## Modes
 
-Two validation modes are available.
+Three validation modes are available.
 
 | Mode | How | Result |
 |---|---|---|
-| In a test | `assert_matches_openapi(response)` | The test fails and lists the mismatches. Used by `TC_GIST_SCHEMA_001` to `003`. |
-| In the whole run | `VALIDATE_SCHEMAS=true` | Every response is checked and one `SCHEMA OK`, `SCHEMA MISMATCH` or `SCHEMA SKIPPED` line is written to the log. Automatic validation does not fail the original test. |
+| In a test | `assert_matches_openapi(response)` | The test fails and lists the mismatches. Used by the tests of `tests/gists/test_gists_openapi.py`, `tests/labels/test_labels_openapi.py` and `tests/milestones/test_milestones_openapi.py`. |
+| In a test, for an error | `assert_error_matches_openapi(response)` | Checks the body of a 4xx response: against the schema of the operation, or against `basic-error` when the description does not list that status (for example 401 on writes). |
+| In the whole run, log only | `VALIDATE_SCHEMAS=true` | Every response is checked and one `SCHEMA OK`, `SCHEMA MISMATCH` or `SCHEMA SKIPPED` line is written to the log. The test does not fail. |
+| In the whole run, strict | `VALIDATE_SCHEMAS=strict` | Same, and the test (or fixture) that made a request whose body does not match fails with `SchemaMismatchError`. An undocumented status code, an operation that is not in the description or a description that cannot be loaded are not failures. |
+
+Strict mode needs the description in `.cache/` (`python -m core.openapi_spec --update`). The known and accepted
+mismatches are in `KNOWN_MISMATCHES` (`core/schema_validator.py`), each one with the reason; any other mismatch fails.
 
 The commands used are:
 

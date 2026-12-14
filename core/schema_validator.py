@@ -12,6 +12,7 @@ When VALIDATE_SCHEMAS=true, the RequestManager also checks each response and
 writes the result to the log. Run `python -m core.schema_validator` to see a
 summary of the validation results grouped by API module.
 """
+
 import argparse
 import re
 from collections import defaultdict
@@ -26,6 +27,7 @@ from core import openapi_spec
 
 SPEC_URI = "urn:github-openapi"
 MAX_MESSAGE_CHARACTERS = 120
+ERROR_SCHEMA_POINTER = "#/components/schemas/basic-error"
 LOG_LINE_PATTERN = re.compile(r"SCHEMA (?P<result>OK|MISMATCH|SKIPPED) \| (?P<operation>\S+ \S+) \| (?P<status>\d+)")
 
 _registries = {}
@@ -44,25 +46,33 @@ def _describe(error):
     return f"{location}: {error.message[:MAX_MESSAGE_CHARACTERS]}"
 
 
-def check_openapi(response, spec=None):
-    """Returns the list of mismatches between the response and the description (empty when it matches).
+# Mismatches of the description that are known and accepted: the description is not accurate there, and
+# the real API behaves in the way that the tests expect. Each entry needs a comment with the reason.
+KNOWN_MISMATCHES = [
+    # `archived_by` is declared nullable next to an allOf, which OpenAPI 3.0 validators ignore, so the null
+    # that GitHub returns for a label that is not archived is reported (ticket 40, Labels).
+    re.compile(r"(^|\.)archived_by: None"),
+]
 
-    It is also a finding when the status code is not documented for the operation, or the operation
-    is not in the description at all.
-    """
-    spec = spec or openapi_spec.load_spec()
+
+def _validate(response, spec):
+    """Returns (findings, mismatches): findings are an unknown operation or an undocumented status code,
+    mismatches are fields of the body that do not match the schema."""
     method = response.request.method.lower()
     path = openapi_spec.request_path(response.request.url)
     template = openapi_spec.find_path_template(spec, path)
     if template is None:
-        return [f"{method.upper()} {path} is not in the OpenAPI description"]
+        return [f"{method.upper()} {path} is not in the OpenAPI description"], []
 
     pointer = openapi_spec.response_schema_pointer(spec, template, method, response.status_code)
     if pointer == openapi_spec.UNDOCUMENTED:
-        return [f"status {response.status_code} is not documented for {method.upper()} {template}"]
+        return [f"status {response.status_code} is not documented for {method.upper()} {template}"], []
     if pointer is None:
-        return []
+        return [], []
+    return [], _body_mismatches(response, spec, pointer)
 
+
+def _body_mismatches(response, spec, pointer):
     try:
         body = response.json()
     except ValueError:
@@ -71,12 +81,75 @@ def check_openapi(response, spec=None):
     return sorted({_describe(error) for error in validator.iter_errors(body)})
 
 
-def assert_matches_openapi(response, spec=None):
-    mismatches = check_openapi(response, spec)
+def _without_known_mismatches(mismatches):
+    return [item for item in mismatches if not any(known.search(item) for known in KNOWN_MISMATCHES)]
+
+
+def check_openapi(response, spec=None):
+    """Returns the list of mismatches between the response and the description (empty when it matches).
+
+    It is also a finding when the status code is not documented for the operation, or the operation
+    is not in the description at all.
+    """
+    findings, mismatches = _validate(response, spec or openapi_spec.load_spec())
+    return findings or mismatches
+
+
+def body_mismatches(response, spec=None):
+    """Only the fields of the body that do not match, without the known mismatches of KNOWN_MISMATCHES.
+    An undocumented status code or operation is not a body mismatch. This is what the strict mode checks."""
+    return _without_known_mismatches(_validate(response, spec or openapi_spec.load_spec())[1])
+
+
+def check_error_openapi(response, spec=None):
+    """Mismatches of the body of an error response (4xx).
+
+    The status code is checked against the schema that the description declares for that operation. GitHub
+    answers some errors that the description does not list for the operation (for example 401 on writes), so
+    those bodies are checked against the common schema of every error (`basic-error`).
+    """
+    spec = spec or openapi_spec.load_spec()
+    assert 400 <= response.status_code < 500, f"{response.status_code} is not a client error"
+    findings, mismatches = _validate(response, spec)
+    if findings and "is not documented" in findings[0]:
+        return _without_known_mismatches(_body_mismatches(response, spec, ERROR_SCHEMA_POINTER))
+    return _without_known_mismatches(findings or mismatches)
+
+
+def _raise_if(mismatches, response):
     assert not mismatches, (
         f"{response.request.method} {openapi_spec.request_path(response.request.url)} "
         f"-> {response.status_code} does not match the OpenAPI description:\n  - " + "\n  - ".join(mismatches)
     )
+
+
+def assert_matches_openapi(response, spec=None):
+    _raise_if(check_openapi(response, spec), response)
+
+
+def assert_error_matches_openapi(response, spec=None):
+    """The error body matches the description (see check_error_openapi). Also checks that it is a 4xx."""
+    _raise_if(check_error_openapi(response, spec), response)
+
+
+class SchemaMismatchError(AssertionError):
+    """Raised by the RequestManager in strict mode (VALIDATE_SCHEMAS=strict)."""
+
+
+def fail_on_mismatch(response, spec=None):
+    """Strict mode: raises SchemaMismatchError when the body does not match. Never raises because the
+    description could not be loaded or the operation is not in it: those are findings, not failures."""
+    try:
+        spec = spec or openapi_spec.load_spec()
+        mismatches = body_mismatches(response, spec)
+    except openapi_spec.SpecNotAvailable:
+        return
+    if mismatches:
+        raise SchemaMismatchError(
+            f"{response.request.method} {openapi_spec.request_path(response.request.url)} "
+            f"-> {response.status_code} does not match the OpenAPI description (VALIDATE_SCHEMAS=strict):\n  - "
+            + "\n  - ".join(mismatches)
+        )
 
 
 def log_line(response, spec=None):
@@ -121,8 +194,10 @@ def render_summary(summary):
         lines.append(f"| {module} | {validated} | {counts['OK']} | {counts['MISMATCH']} | {counts['SKIPPED']} |")
         for key in totals:
             totals[key] += counts[key]
-    lines.append(f"| **Total** | **{totals['OK'] + totals['MISMATCH']}** | **{totals['OK']}** | "
-                 f"**{totals['MISMATCH']}** | **{totals['SKIPPED']}** |")
+    lines.append(
+        f"| **Total** | **{totals['OK'] + totals['MISMATCH']}** | **{totals['OK']}** | "
+        f"**{totals['MISMATCH']}** | **{totals['SKIPPED']}** |"
+    )
     return "\n".join(lines)
 
 
@@ -135,8 +210,9 @@ def main(argv=None):
     log_file = Path(arguments.log_file) if arguments.log_file else None
     if log_file is None:
         candidates = [
-            path for path in Path(settings.LOG_DIRECTORY).glob("test_run_*.log") if "SCHEMA " in path.read_text(
-                encoding="utf-8", errors="replace")
+            path
+            for path in Path(settings.LOG_DIRECTORY).glob("test_run_*.log")
+            if "SCHEMA " in path.read_text(encoding="utf-8", errors="replace")
         ]
         if not candidates:
             print(f"No log with SCHEMA lines in '{settings.LOG_DIRECTORY}'. Run with VALIDATE_SCHEMAS=true first.")

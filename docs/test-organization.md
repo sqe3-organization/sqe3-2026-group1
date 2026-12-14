@@ -64,23 +64,23 @@ pytest -m "regression and not smoke"    # regression without repeating the smoke
 
 ## 5. Current distribution
 
-Counted with `pytest --collect-only -m "<area> and <priority>"` over the 145 tests of the area folders.
+Counted with `pytest --collect-only -m "<area> and <priority>"` over the 222 tests of the area folders.
 
 | Area | p1 | p2 | p3 | Smoke | Total |
 |---|---|---|---|---|---|
-| gists | 4 | 19 | 1 | 3 | 24 |
-| issues | 6 | 20 | 4 | 5 | 30 |
-| labels | 8 | 8 | 4 | 5 | 20 |
-| milestones | 8 | 17 | 4 | 5 | 29 |
-| repositories | 3 | 26 | 0 | 3 | 29 |
-| search | 2 | 11 | 0 | 2 | 13 |
-| **Total** | **31** | **101** | **13** | **23** | **145** |
+| gists | 7 | 58 | 4 | 4 | 69 |
+| issues | 6 | 25 | 4 | 5 | 35 |
+| labels | 8 | 14 | 4 | 5 | 26 |
+| milestones | 8 | 23 | 4 | 5 | 35 |
+| repositories | 3 | 30 | 0 | 3 | 33 |
+| search | 4 | 20 | 0 | 2 | 24 |
+| **Total** | **36** | **170** | **16** | **24** | **222** |
 
 | Type | Tests |
 |---|---|
-| happy_path | 71 |
-| negative | 61 |
-| boundary | 13 |
-| e2e | 4 |
+| happy_path | 113 |
+| negative | 79 |
+| boundary | 16 |
+| e2e | 26 |
 
-A test can have two types (a boundary test that is also negative), so the types add up to more than 145.
+A test can have two types (a boundary test that is also negative), so the types add up to more than 222.

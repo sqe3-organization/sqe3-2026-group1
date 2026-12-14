@@ -30,9 +30,9 @@ pytest tests/labels -x # stop at the first failure of one area
 
 | Situation | Result |
 |---|---|
-| Sequential, no option | every test runs: `2 failed, 2 passed` |
+| Sequential, no option | every test runs: `2 failed, 3 passed` |
 | Sequential, `-x` | `stopping after 1 failures`: `1 failed, 1 passed` |
-| Sequential, `--maxfail=2` | stops after the second failure: `2 failed, 1 passed` |
+| Sequential, `--maxfail=2` | stops after the second failure: `2 failed, 2 passed` |
 | A test with soft failures, `-x` | the test counts as one failed test and stops the run |
 | `-n 2 -x` (pytest-xdist) | the run is interrupted (`xdist.dsession.Interrupted`), but the tests already running in other workers finish |
 
