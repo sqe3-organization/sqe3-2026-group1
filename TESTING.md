@@ -223,3 +223,48 @@ tests/poc/test_poc_gists.py  Proofs of concepts for Gists
 - The default Gist fixture contains **two files** (`hello.py` and `keep.txt`). Keeping a second file allows tests to remove one without leaving the Gist empty, which GitHub does not accept.
 - Tests for `422` responses check the status code, error schema and message content. Exact message text can be added once confirmed against the actual GitHub response.
 - Public Gists can be retrieved without authentication. Creating, updating and deleting Gists requires an authenticated client.
+
+---
+
+# Repositories
+
+API tests for the **Repositories** feature, migrated from the Lab 2 Postman collection (29 original CRUD and E2E test cases) plus 4 metadata E2E flows (`TC_REPO_E2E_003` to `006`).
+
+## Setup for these tests
+
+The Repositories tests require a classic token with `repo` and `delete_repo` scopes plus an existing private repository for read-only tests (`READ_REPO`). Optional secondary tokens exercise permission boundaries:
+
+```env
+OWNER=<your GitHub user>
+READ_REPO=<existing private repository used by read-only GET tests>
+GITHUB_TOKEN=<classic token with repo and delete_repo scopes>
+TOKEN_REPO_ONLY=<optional: classic token with repo scope only, no delete_repo>
+TOKEN_NO_ADMIN=<optional: fine-grained token without Administration write access>
+```
+
+If `TOKEN_REPO_ONLY` or `TOKEN_NO_ADMIN` is empty, only the permission tests that depend on them (`POST_009`, `PATCH_006`, `DELETE_003`, `E2E_002`) are skipped automatically.
+
+## Run
+
+```bash
+pytest tests/repositories                                # all Repositories tests
+pytest tests/repositories -m smoke                       # smoke stage: POST, GET, PATCH and DELETE happy paths
+pytest tests/repositories -m no_token                    # unauthenticated / invalid-token checks (no GITHUB_TOKEN needed)
+pytest tests/repositories -m "negative or e2e"           # negative and end-to-end flows
+pytest tests/poc/test_poc_repositories.py                # proof of concept
+```
+
+## Structure
+
+```text
+core/repo_helpers.py                          safe create, delete, cleanup and leftover sweep (qa-pm- prefix guard)
+tests/repositories/conftest.py                fixtures: shared_public_repo, shared_patch_repo, patch_repo, delete_target_repo
+tests/repositories/                           POST, GET, PATCH, DELETE, E2E and metadata E2E suites
+tests/core/test_repo_helpers_cleanup.py       offline unit tests for repo cleanup safety and xdist guard
+```
+
+## Notes
+
+- Every created repository uses the `qa-pm-` prefix and is never allowed to touch `READ_REPO`. In sequential runs, `leftovers_cleanup` sweeps `qa-pm-*` leftovers at session start and end; under `pytest-xdist` (`-n`), the global sweep is skipped via `is_running_in_xdist_worker()` so sibling workers never delete each other's active repositories.
+- Non-mutating tests reuse `shared_public_repo` (session scope) and description-only `PATCH` tests reuse `shared_patch_repo` (module scope) to minimize `POST /user/repos` calls and avoid GitHub's content-creation secondary rate limit.
+- `TC_REPO_POST_006`, `TC_REPO_POST_007` and `TC_REPO_PATCH_007` are marked `@pytest.mark.xfail(strict=True)` because they preserve the Lab 1 expected assertions while documenting known GitHub API discrepancies (`"New repository name must not be blank"`, `"Repository creation failed."`, and `200` on invalid `visibility="secret"`).
