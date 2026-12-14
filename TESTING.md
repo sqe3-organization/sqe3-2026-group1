@@ -160,7 +160,8 @@ The responses can be checked against the official OpenAPI description of GitHub.
 pip install -r requirements.txt
 python -m core.openapi_spec --update
 pytest tests/gists/test_gists_openapi.py
-VALIDATE_SCHEMAS=true pytest tests/gists
+VALIDATE_SCHEMAS=true pytest tests/gists     # log only
+VALIDATE_SCHEMAS=strict pytest tests/gists   # also fails the test whose response does not match
 python -m core.schema_validator
 ```
 

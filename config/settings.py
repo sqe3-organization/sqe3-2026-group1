@@ -54,7 +54,11 @@ OPENAPI_SPEC_URL = os.getenv(
 )
 OPENAPI_CACHE_FILE = os.getenv("OPENAPI_CACHE_FILE", ".cache/openapi/api.github.com.json")
 # true: every response is checked against the description and the result is written to the log
-VALIDATE_SCHEMAS = os.getenv("VALIDATE_SCHEMAS", "false").lower() == "true"
+# off (default) | log: write one SCHEMA line per request | strict: also fail the test that made a request
+# whose body does not match the description (VALIDATE_SCHEMAS=false|true|strict)
+_requested_schema_mode = os.getenv("VALIDATE_SCHEMAS", "false").lower()
+SCHEMA_VALIDATION_MODE = {"true": "log", "strict": "strict"}.get(_requested_schema_mode, "off")
+VALIDATE_SCHEMAS = SCHEMA_VALIDATION_MODE != "off"
 
 
 class Endpoints:

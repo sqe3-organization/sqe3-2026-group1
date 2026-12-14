@@ -99,6 +99,8 @@ class RequestManager:
         self._log_exchange(endpoint, auth_label, kwargs, response, milliseconds_since(started_at))
         if settings.VALIDATE_SCHEMAS:
             self._log_schema_check(response)
+            if settings.SCHEMA_VALIDATION_MODE == "strict":
+                self._fail_on_schema_mismatch(response)
         return response
 
     @staticmethod
@@ -148,6 +150,13 @@ class RequestManager:
         It never raises: a failed validation is a finding in the log, not a failed test."""
         from core import schema_validator
         logger.info(schema_validator.log_line(response))
+
+    @staticmethod
+    def _fail_on_schema_mismatch(response):
+        """VALIDATE_SCHEMAS=strict: the test (or fixture) that made the request fails when the body does not
+        match the description. The mismatches of KNOWN_MISMATCHES are accepted."""
+        from core import schema_validator
+        schema_validator.fail_on_mismatch(response)
 
     @staticmethod
     def _log_exchange(endpoint, auth_label, request_kwargs, response, duration_ms):
