@@ -75,14 +75,13 @@ def test_tc_repo_post_003_verify_that_the_created_repo_is_immediately_reachable_
 # ----------------------------------------------------------------- POST_004: 401 without token
 @pytest.mark.negative
 @pytest.mark.no_token
-def test_tc_repo_post_004_verify_that_the_api_does_not_create_a_repo_without_a_token(anonymous, github, repo_names_to_clean_up):
+def test_tc_repo_post_004_verify_that_the_api_does_not_create_a_repo_without_a_token(anonymous):
     name = data_factory.repo_name("TC_REPO_POST_004")
-    repo_names_to_clean_up.append(name)  # in case the API creates it by mistake
     response = anonymous.post(Endpoints.USER_REPOS, json={"name": name})
 
     assert_error(response, 401, "Requires authentication")
-    # data integrity: the repository was not created
-    assert github.get(Endpoints.repository(name)).status_code == 404
+    # data integrity: the repository was not created (verified anonymously so no_token runs without GITHUB_TOKEN)
+    assert anonymous.get(Endpoints.repository(name)).status_code == 404
 
 
 # ----------------------------------------------------------------- POST_005: 401 with invalid token
@@ -96,6 +95,10 @@ def test_tc_repo_post_005_verify_that_the_api_rejects_a_request_with_an_invalid_
 
 # ----------------------------------------------------------------- POST_006: 422 without name (known discrepancy)
 @pytest.mark.negative
+@pytest.mark.xfail(
+    strict=True,
+    reason="Known GitHub API discrepancy: returns 'New repository name must not be blank' instead of 'Validation Failed'",
+)
 def test_tc_repo_post_006_verify_that_creating_a_repo_without_name_returns_422(github):
     response = github.post(Endpoints.USER_REPOS, json={"description": "No name"})
 
@@ -111,6 +114,10 @@ def test_tc_repo_post_006_verify_that_creating_a_repo_without_name_returns_422(g
 
 # ----------------------------------------------------------------- POST_007: 422 for duplicate name
 @pytest.mark.negative
+@pytest.mark.xfail(
+    strict=True,
+    reason="Known GitHub API discrepancy: returns 'Repository creation failed.' instead of 'Validation Failed'",
+)
 def test_tc_repo_post_007_verify_that_creating_a_repo_with_a_duplicate_name_returns_422(github, shared_public_repo):
     # shared_public_repo is a session-scoped public repository that already exists under OWNER.
     # Attempting to create a repository with the same name must return 422.

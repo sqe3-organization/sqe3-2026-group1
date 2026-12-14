@@ -20,6 +20,7 @@ from core.schemas import ERROR_SCHEMA
 
 
 # ----------------------------------------------------------------- DELETE_001: 204 and body empty
+@pytest.mark.smoke
 def test_tc_repo_delete_001_verify_that_deleting_a_repo_with_delete_repo_scope_returns_204(github, delete_target_repo):
     response = github.delete(Endpoints.repository(delete_target_repo))
 
@@ -43,20 +44,18 @@ def test_tc_repo_delete_002_verify_that_the_deleted_repo_returns_404_on_get(gith
 # ----------------------------------------------------------------- DELETE_003: 403 without delete_repo scope
 @pytest.mark.negative
 def test_tc_repo_delete_003_verify_that_delete_without_delete_repo_scope_returns_403_and_the_repo_is_unchanged(
-    github, repo_only_client, delete_target_repo
+    github, repo_only_client, shared_public_repo
 ):
-    # Design note: in Postman this test reused repoName_POST001 (created by POST_001).
-    # In pytest each test is independent, so delete_target_repo creates a dedicated repository.
-    # The expected behaviour is identical: tokenRepoOnly (repo scope, no delete_repo) must be
-    # rejected with 403 and the repository must still exist afterwards.
-    response = repo_only_client.delete(Endpoints.repository(delete_target_repo))
+    # Reuses shared_public_repo (session scope) because DELETE with tokenRepoOnly is rejected with 403
+    # and does not mutate or remove the repository, avoiding an extra POST /user/repos creation per run.
+    response = repo_only_client.delete(Endpoints.repository(shared_public_repo))
 
     assert response.status_code == 403
     assert_common(response)
     assert "admin rights" in response.json()["message"]
     assert_schema(response.json(), ERROR_SCHEMA)
     # Integrity: the repository must still exist after the rejected DELETE
-    get_response = github.get(Endpoints.repository(delete_target_repo))
+    get_response = github.get(Endpoints.repository(shared_public_repo))
     assert get_response.status_code == 200
 
 

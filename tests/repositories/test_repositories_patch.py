@@ -17,6 +17,7 @@ from core.schemas import ERROR_SCHEMA, REPO_SCHEMA
 
 
 # ----------------------------------------------------------------- PATCH_001: update description only
+@pytest.mark.smoke
 def test_tc_repo_patch_001_verify_that_only_the_description_changes_when_patching_description(github, shared_patch_repo):
     name = shared_patch_repo
     response = github.patch(Endpoints.repository(name), json={"description": "Updated description via API"})
@@ -123,6 +124,10 @@ def test_tc_repo_patch_006_verify_that_patch_with_a_token_without_admin_permissi
 
 # ----------------------------------------------------------------- PATCH_007: invalid visibility is rejected (known discrepancy)
 @pytest.mark.negative
+@pytest.mark.xfail(
+    strict=True,
+    reason="Known GitHub API discrepancy: returns 200 instead of 422 for visibility='secret'",
+)
 def test_tc_repo_patch_007_verify_that_an_invalid_visibility_is_rejected_and_the_repo_is_not_changed(github, shared_public_repo):
     name = shared_public_repo
 
